@@ -1,19 +1,10 @@
-//
-//  HeardApp.swift
-//  Heard
-//
-//  Created by 周陆延 on 2026/5/8.
-//
-
 import SwiftUI
 import SwiftData
 
 @main
 struct HeardApp: App {
     var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
+        let schema = Schema([Recording.self])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {
@@ -26,7 +17,9 @@ struct HeardApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .frame(minWidth: 680, minHeight: 480)
         }
         .modelContainer(sharedModelContainer)
+        .windowResizability(.contentSize)
     }
 }

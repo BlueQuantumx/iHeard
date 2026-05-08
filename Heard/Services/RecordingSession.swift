@@ -1,0 +1,240 @@
+import Foundation
+import OSLog
+import Combine
+import CoreMedia
+
+@MainActor
+final class RecordingSession: ObservableObject {
+    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "Session")
+
+    @Published var isRecording = false
+    @Published var currentTrackTitle: String?
+    @Published var currentTrackArtist: String?
+    @Published var currentTrackAlbum: String?
+    @Published var currentFileName: String?
+    @Published var errorMessage: String?
+
+    let monitor = NowPlayingMonitor()
+    let captureEngine = AudioCaptureEngine()
+
+    private var currentEncoder: AudioEncoder?
+    private var outputDirectory: URL?
+    private var outputBookmark: Data?
+    private var trackStartTime: Date?
+    private var currentTrackInfo: NowPlayingInfo?
+
+    private let onRecordingComplete: (RecordingCompletedInfo) -> Void
+
+    struct RecordingCompletedInfo {
+        let title: String?
+        let artist: String?
+        let album: String?
+        let sourceAppName: String?
+        let fileName: String
+        let filePath: String
+        let duration: TimeInterval
+        let fileSize: Int64
+        let sampleRate: Double
+        let channels: Int
+        let startedAt: Date
+    }
+
+    init(onRecordingComplete: @escaping (RecordingCompletedInfo) -> Void) {
+        self.onRecordingComplete = onRecordingComplete
+    }
+
+    var hasOutputDirectory: Bool { outputDirectory != nil }
+
+    func setOutputDirectory(_ url: URL) throws {
+        outputDirectory = url
+        let bookmark = try url.bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+        outputBookmark = bookmark
+        UserDefaults.standard.set(bookmark, forKey: "OutputFolderBookmark")
+    }
+
+    func loadSavedOutputDirectory() -> URL? {
+        guard let data = UserDefaults.standard.data(forKey: "OutputFolderBookmark") else {
+            return nil
+        }
+        var isStale = false
+        if let url = try? URL(
+            resolvingBookmarkData: data,
+            options: .withSecurityScope,
+            bookmarkDataIsStale: &isStale
+        ) {
+            outputBookmark = data
+            outputDirectory = url
+            return url
+        }
+        return nil
+    }
+
+    func setup() {
+        monitor.onInfoUpdated = { [weak self] info in
+            Task { @MainActor in
+                self?.currentTrackInfo = info
+                self?.currentTrackTitle = info.title
+                self?.currentTrackArtist = info.artist
+                self?.currentTrackAlbum = info.album
+            }
+        }
+
+        monitor.onTrackChanged = { [weak self] info in
+            Task { @MainActor in
+                self?.handleTrackChange(info)
+            }
+        }
+
+        captureEngine.onSampleBuffer = { [weak self] sampleBuffer in
+            self?.handleAudioSample(sampleBuffer)
+        }
+
+        captureEngine.onError = { [weak self] error in
+            Task { @MainActor in
+                self?.errorMessage = error.localizedDescription
+                self?.logger.error("Capture error: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func startRecording() async throws {
+        guard let outputDir = outputDirectory else {
+            throw NSError(domain: "RecordingSession", code: -1,
+                          userInfo: [NSLocalizedDescriptionKey: "No output directory set"])
+        }
+
+        guard outputDir.startAccessingSecurityScopedResource() else {
+            throw NSError(domain: "RecordingSession", code: -2,
+                          userInfo: [NSLocalizedDescriptionKey: "Cannot access output directory"])
+        }
+
+        setup()
+        monitor.start()
+
+        do {
+            try await captureEngine.startCapture()
+        } catch {
+            monitor.stop()
+            outputDir.stopAccessingSecurityScopedResource()
+            throw error
+        }
+
+        isRecording = true
+        logger.info("Recording session started")
+    }
+
+    func stopRecording() async {
+        monitor.stop()
+        await captureEngine.stopCapture()
+
+        await finalizeCurrentTrack()
+
+        if let dir = outputDirectory {
+            dir.stopAccessingSecurityScopedResource()
+        }
+
+        isRecording = false
+        currentFileName = nil
+        currentTrackTitle = nil
+        currentTrackArtist = nil
+        currentTrackAlbum = nil
+        logger.info("Recording session stopped")
+    }
+
+    private func handleTrackChange(_ info: NowPlayingInfo) {
+        guard isRecording else { return }
+        Task {
+            await finalizeCurrentTrack()
+            await startNewTrack(with: info)
+        }
+    }
+
+    private func startNewTrack(with info: NowPlayingInfo? = nil) async {
+        guard let outputDir = outputDirectory else { return }
+
+        let meta = info ?? currentTrackInfo
+        let fileName = FileNameGenerator.generate(
+            title: meta?.title,
+            artist: meta?.artist,
+            album: meta?.album
+        )
+
+        let fileURL = outputDir.appendingPathComponent(fileName)
+        let finalURL = uniqueFileURL(for: fileURL)
+
+        let encoder = AudioEncoder(fileURL: finalURL)
+        do {
+            try encoder.open(sampleRate: 44100, channels: 2)
+            currentEncoder = encoder
+            currentFileName = finalURL.lastPathComponent
+            trackStartTime = Date()
+            logger.info("New track: \(finalURL.lastPathComponent)")
+        } catch {
+            logger.error("Failed to open encoder: \(error.localizedDescription)")
+            errorMessage = "Failed to create recording file"
+        }
+    }
+
+    private func finalizeCurrentTrack() async {
+        guard let encoder = currentEncoder else { return }
+
+        try? encoder.close()
+
+        let duration: TimeInterval
+        if let start = trackStartTime {
+            duration = Date().timeIntervalSince(start)
+        } else {
+            duration = 0
+        }
+
+        let filePath = encoder.fileURL.path
+        let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
+
+        let info = RecordingCompletedInfo(
+            title: currentTrackInfo?.title,
+            artist: currentTrackInfo?.artist,
+            album: currentTrackInfo?.album,
+            sourceAppName: currentTrackInfo?.bundleIdentifier,
+            fileName: encoder.fileURL.lastPathComponent,
+            filePath: filePath,
+            duration: duration,
+            fileSize: fileSize,
+            sampleRate: 44100,
+            channels: 2,
+            startedAt: trackStartTime ?? Date()
+        )
+
+        onRecordingComplete(info)
+
+        currentEncoder = nil
+        trackStartTime = nil
+        logger.info("Track finalized: \(encoder.fileURL.lastPathComponent)")
+    }
+
+    private func handleAudioSample(_ sampleBuffer: CMSampleBuffer) {
+        guard let encoder = currentEncoder else { return }
+        do {
+            try encoder.write(sampleBuffer)
+        } catch {
+            logger.error("Write error: \(error.localizedDescription)")
+        }
+    }
+
+    private func uniqueFileURL(for url: URL) -> URL {
+        let base = url.deletingPathExtension()
+        let ext = url.pathExtension
+        var counter = 1
+        var result = url
+
+        while FileManager.default.fileExists(atPath: result.path) {
+            result = URL(fileURLWithPath: "\(base.path) \(counter).\(ext)")
+            counter += 1
+        }
+
+        return result
+    }
+}

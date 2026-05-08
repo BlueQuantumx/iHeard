@@ -1,0 +1,175 @@
+import Foundation
+import OSLog
+
+struct NowPlayingInfo {
+    let bundleIdentifier: String?
+    let title: String?
+    let artist: String?
+    let album: String?
+    let duration: TimeInterval?
+    let elapsedTime: TimeInterval?
+    let isPlaying: Bool
+    let contentItemIdentifier: String?
+    let uniqueIdentifier: String?
+    let timestamp: Date
+
+    var trackIdentifier: String {
+        if let cid = contentItemIdentifier { return cid }
+        if let uid = uniqueIdentifier { return uid }
+        let parts = [title, artist, album].compactMap { $0 }
+        return parts.isEmpty ? "unknown" : parts.joined(separator: "|")
+    }
+}
+
+final class NowPlayingMonitor {
+    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "NowPlaying")
+
+    private(set) var currentInfo: NowPlayingInfo?
+    private(set) var isRunning = false
+
+    private var process: Process?
+    private var stdoutPipe: Pipe?
+    private var buffer = ""
+    private var lastTrackIdentifier: String?
+
+    var onTrackChanged: ((NowPlayingInfo) -> Void)?
+    var onInfoUpdated: ((NowPlayingInfo) -> Void)?
+
+    private let queue = DispatchQueue(label: "top.zeluyix.Heard.monitor", qos: .utility)
+    private let notifyQueue = DispatchQueue.main
+
+    func start() {
+        guard !isRunning else { return }
+
+        guard let resourcesURL = Bundle.main.resourceURL else {
+            logger.error("Cannot find bundle resource URL")
+            return
+        }
+
+        let perlScriptURL = resourcesURL.appendingPathComponent("mediaremote-adapter.pl")
+        let frameworkURL = resourcesURL.appendingPathComponent("MediaRemoteAdapter.framework")
+
+        guard FileManager.default.fileExists(atPath: perlScriptURL.path) else {
+            logger.error("Perl script not found at \(perlScriptURL.path)")
+            return
+        }
+
+        guard FileManager.default.fileExists(atPath: frameworkURL.path) else {
+            logger.error("Framework not found at \(frameworkURL.path)")
+            return
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        process.arguments = [
+            perlScriptURL.path,
+            frameworkURL.path,
+            "stream",
+            "--no-diff",
+            "--no-artwork"
+        ]
+
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+
+        let readHandle = pipe.fileHandleForReading
+        readHandle.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let self else { return }
+            if let string = String(data: data, encoding: .utf8) {
+                self.processOutput(string)
+            }
+        }
+
+        do {
+            try process.run()
+            self.process = process
+            self.stdoutPipe = pipe
+            self.isRunning = true
+            logger.info("NowPlaying monitor started via perl stream")
+        } catch {
+            logger.error("Failed to start monitor process: \(error.localizedDescription)")
+        }
+    }
+
+    func stop() {
+        process?.terminate()
+        stdoutPipe?.fileHandleForReading.readabilityHandler = nil
+        stdoutPipe = nil
+        process = nil
+        isRunning = false
+        buffer = ""
+        logger.info("NowPlaying monitor stopped")
+    }
+
+    private func processOutput(_ string: String) {
+        buffer.append(string)
+        let lines = buffer.components(separatedBy: "\n")
+        buffer = lines.last ?? ""
+
+        for line in lines.dropLast() {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { continue }
+            parseLine(trimmed)
+        }
+    }
+
+    private func parseLine(_ line: String) {
+        guard let data = line.data(using: .utf8) else { return }
+
+        do {
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+
+            let type = json["type"] as? String
+            let payload: [String: Any]
+            if let p = json["payload"] as? [String: Any] {
+                payload = p
+            } else {
+                payload = json
+            }
+
+            if let type, type != "data" { return }
+
+            let info = extractInfo(from: payload)
+
+            let trackId = info.trackIdentifier
+            let isNewTrack = trackId != lastTrackIdentifier && trackId != "unknown"
+            if trackId != lastTrackIdentifier {
+                lastTrackIdentifier = trackId
+            }
+
+            notifyQueue.async { [weak self] in
+                guard let self else { return }
+                self.currentInfo = info
+                self.onInfoUpdated?(info)
+
+                if isNewTrack && self.lastTrackIdentifier != nil {
+                    self.onTrackChanged?(info)
+                    self.logger.info("Track changed: '\(info.title ?? "?")' by \(info.artist ?? "?")")
+                }
+            }
+        } catch {
+            // skip unparseable lines
+        }
+    }
+
+    private func extractInfo(from dict: [String: Any]) -> NowPlayingInfo {
+        return NowPlayingInfo(
+            bundleIdentifier: dict["bundleIdentifier"] as? String,
+            title: dict["title"] as? String,
+            artist: dict["artist"] as? String,
+            album: dict["album"] as? String,
+            duration: dict["duration"] as? TimeInterval,
+            elapsedTime: dict["elapsedTime"] as? TimeInterval,
+            isPlaying: (dict["playing"] as? Bool) ?? false,
+            contentItemIdentifier: dict["contentItemIdentifier"] as? String,
+            uniqueIdentifier: dict["uniqueIdentifier"] as? String,
+            timestamp: Date()
+        )
+    }
+
+    deinit {
+        stop()
+    }
+}
