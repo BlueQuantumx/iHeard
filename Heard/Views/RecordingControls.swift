@@ -40,6 +40,16 @@ struct RecordingControls: View {
 
     private var recordingActiveView: some View {
         VStack(spacing: 16) {
+            if viewModel.currentFileName != nil {
+                recordingTrackView
+            } else {
+                waitingForTrackView
+            }
+        }
+    }
+
+    private var recordingTrackView: some View {
+        VStack(spacing: 16) {
             HStack(spacing: 8) {
                 Circle()
                     .fill(.red)
@@ -69,6 +79,46 @@ struct RecordingControls: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+        }
+    }
+
+    private var waitingForTrackView: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(.yellow)
+                    .frame(width: 10, height: 10)
+
+                Text("Waiting for Next Track")
+                    .font(.headline)
+                    .foregroundStyle(.yellow)
+            }
+
+            ProgressView()
+                .scaleEffect(0.8)
+
+            Text("Monitoring playback...")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Text("Recording will start from the beginning of the next track")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+
+            HStack(spacing: 12) {
+                Text(formatDuration(viewModel.elapsedTime))
+                    .font(.system(size: 20, design: .monospaced))
+                    .foregroundStyle(.secondary)
+
+                Button(role: .destructive) {
+                    viewModel.stopRecording()
+                } label: {
+                    Label("Stop", systemImage: "stop.fill")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
         }
     }
 
