@@ -28,12 +28,13 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-                .frame(minWidth: 200, idealWidth: 220)
+                .frame(maxWidth: 220)
 
             Divider()
 
             mainContent
         }
+        .frame(minWidth: 680, minHeight: 480)
         .onAppear {
             viewModel.setup(with: modelContext)
         }
@@ -42,7 +43,6 @@ struct ContentView: View {
         } message: {
             Text(viewModel.errorMessage ?? "Unknown error")
         }
-        .frame(minWidth: 640, minHeight: 440)
     }
 
     private var sidebar: some View {
@@ -55,41 +55,42 @@ struct ContentView: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .top) {
-            Text("Heard")
-                .font(.title2)
-                .fontWeight(.semibold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
-                .padding(.bottom, 4)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Image(systemName: "waveform")
+                    .font(.title)
+                    .foregroundStyle(.blue)
+
+                Text("Heard")
+                    .font(.title2)
+                    .fontWeight(.bold)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
         }
     }
 
     private var mainContent: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 20) {
-                    RecordingControls(viewModel: viewModel)
+            VStack(spacing: 16) {
+                RecordingControls(viewModel: viewModel)
 
-                    if viewModel.isRecording || viewModel.currentTitle != nil {
-                        NowPlayingDisplay(viewModel: viewModel)
-                    }
+                if viewModel.isRecording || viewModel.currentTitle != nil {
+                    NowPlayingDisplay(viewModel: viewModel)
                 }
-                .padding(24)
-                .frame(maxWidth: 480)
             }
-            .frame(maxWidth: .infinity)
+            .padding(24)
+            .frame(maxWidth: 480)
 
             if let selected = selectedItem {
                 Divider()
-                    .padding(.horizontal, 16)
 
                 contentForItem(selected)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.windowBackground)
             }
         }
-        .background(.windowBackground)
     }
 
     @ViewBuilder

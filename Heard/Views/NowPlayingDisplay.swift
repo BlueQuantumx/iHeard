@@ -4,48 +4,45 @@ struct NowPlayingDisplay: View {
     @ObservedObject var viewModel: RecordingViewModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "music.note.list")
-                .font(.system(size: 32))
-                .foregroundStyle(.secondary)
-                .frame(width: 60, height: 60)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        HStack(spacing: 16) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(.quaternary)
+                .frame(width: 52, height: 52)
+                .overlay {
+                    Image(systemName: "music.note")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                }
 
-            if let title = viewModel.currentTitle {
-                Text(title)
-                    .font(.title3)
-                    .fontWeight(.medium)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            } else {
-                Text("No Track Detected")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
+            VStack(alignment: .leading, spacing: 3) {
+                if let title = viewModel.currentTitle {
+                    Text(title)
+                        .font(.body)
+                        .fontWeight(.medium)
+                        .lineLimit(1)
+                } else {
+                    Text("Unknown Track")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
 
-            if let artist = viewModel.currentArtist {
-                Text(artist)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+                if let artist = viewModel.currentArtist {
+                    Text(artist)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
 
-            if let album = viewModel.currentAlbum {
-                Text(album)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-            }
-
-            if viewModel.currentTitle == nil && viewModel.isRecording {
-                ProgressView()
-                    .scaleEffect(0.8)
-                Text("Waiting for media playback...")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if let album = viewModel.currentAlbum {
+                    Text(album)
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
             }
         }
-        .padding(24)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 }
