@@ -22,6 +22,8 @@ final class RecordingSession: ObservableObject {
     private var outputBookmark: Data?
     private var trackStartTime: Date?
     private var currentTrackInfo: NowPlayingInfo?
+    private var expectedTrackDuration: TimeInterval?
+    private var isWaitingForFreshTrack = true
 
     private let onRecordingComplete: (RecordingCompletedInfo) -> Void
 
@@ -80,6 +82,10 @@ final class RecordingSession: ObservableObject {
                 self?.currentTrackTitle = info.title
                 self?.currentTrackArtist = info.artist
                 self?.currentTrackAlbum = info.album
+
+                if self?.isWaitingForFreshTrack == true, info.elapsedTime ?? 99 < 3 {
+                    self?.tryStartNewTrack(info)
+                }
             }
         }
 
@@ -112,6 +118,8 @@ final class RecordingSession: ObservableObject {
                           userInfo: [NSLocalizedDescriptionKey: "Cannot access output directory"])
         }
 
+        isWaitingForFreshTrack = true
+
         setup()
         monitor.start()
 
@@ -124,7 +132,7 @@ final class RecordingSession: ObservableObject {
         }
 
         isRecording = true
-        logger.info("Recording session started")
+        logger.info("Recording session started, waiting for fresh track")
     }
 
     func stopRecording() async {
@@ -138,6 +146,7 @@ final class RecordingSession: ObservableObject {
         }
 
         isRecording = false
+        isWaitingForFreshTrack = true
         currentFileName = nil
         currentTrackTitle = nil
         currentTrackArtist = nil
@@ -149,18 +158,27 @@ final class RecordingSession: ObservableObject {
         guard isRecording else { return }
         Task {
             await finalizeCurrentTrack()
-            await startNewTrack(with: info)
+
+            if info.elapsedTime ?? 99 < 3 {
+                tryStartNewTrack(info)
+            } else {
+                isWaitingForFreshTrack = true
+                currentFileName = nil
+                logger.info("Skipping non-fresh track (\(info.elapsedTime ?? 0)s elapsed)")
+            }
         }
     }
 
-    private func startNewTrack(with info: NowPlayingInfo? = nil) async {
+    private func tryStartNewTrack(_ info: NowPlayingInfo) {
         guard let outputDir = outputDirectory else { return }
 
-        let meta = info ?? currentTrackInfo
+        isWaitingForFreshTrack = false
+        expectedTrackDuration = info.duration
+
         let fileName = FileNameGenerator.generate(
-            title: meta?.title,
-            artist: meta?.artist,
-            album: meta?.album
+            title: info.title,
+            artist: info.artist,
+            album: info.album
         )
 
         let fileURL = outputDir.appendingPathComponent(fileName)
@@ -172,7 +190,7 @@ final class RecordingSession: ObservableObject {
             currentEncoder = encoder
             currentFileName = finalURL.lastPathComponent
             trackStartTime = Date()
-            logger.info("New track: \(finalURL.lastPathComponent)")
+            logger.info("Fresh track: \(finalURL.lastPathComponent)")
         } catch {
             logger.error("Failed to open encoder: \(error.localizedDescription)")
             errorMessage = "Failed to create recording file"
@@ -184,35 +202,50 @@ final class RecordingSession: ObservableObject {
 
         try? encoder.close()
 
-        let duration: TimeInterval
+        let recordedDuration: TimeInterval
         if let start = trackStartTime {
-            duration = Date().timeIntervalSince(start)
+            recordedDuration = Date().timeIntervalSince(start)
         } else {
-            duration = 0
+            recordedDuration = 0
         }
 
         let filePath = encoder.fileURL.path
-        let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
+        let fileURL = encoder.fileURL
 
-        let info = RecordingCompletedInfo(
-            title: currentTrackInfo?.title,
-            artist: currentTrackInfo?.artist,
-            album: currentTrackInfo?.album,
-            sourceAppName: currentTrackInfo?.bundleIdentifier,
-            fileName: encoder.fileURL.lastPathComponent,
-            filePath: filePath,
-            duration: duration,
-            fileSize: fileSize,
-            sampleRate: 44100,
-            channels: 2,
-            startedAt: trackStartTime ?? Date()
-        )
+        let isComplete: Bool
+        if let expected = expectedTrackDuration, expected > 0 {
+            isComplete = recordedDuration >= expected * 0.85
+        } else {
+            isComplete = recordedDuration >= 30
+        }
 
-        onRecordingComplete(info)
+        if isComplete {
+            let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
+
+            let info = RecordingCompletedInfo(
+                title: currentTrackInfo?.title,
+                artist: currentTrackInfo?.artist,
+                album: currentTrackInfo?.album,
+                sourceAppName: currentTrackInfo?.bundleIdentifier,
+                fileName: fileURL.lastPathComponent,
+                filePath: filePath,
+                duration: recordedDuration,
+                fileSize: fileSize,
+                sampleRate: 44100,
+                channels: 2,
+                startedAt: trackStartTime ?? Date()
+            )
+
+            onRecordingComplete(info)
+            logger.info("Saved complete: \(fileURL.lastPathComponent) (\(recordedDuration)s)")
+        } else {
+            try? FileManager.default.removeItem(atPath: filePath)
+            logger.info("Discarded partial: \(fileURL.lastPathComponent) (\(recordedDuration)s / expected \(self.expectedTrackDuration ?? 0)s)")
+        }
 
         currentEncoder = nil
         trackStartTime = nil
-        logger.info("Track finalized: \(encoder.fileURL.lastPathComponent)")
+        expectedTrackDuration = nil
     }
 
     private func handleAudioSample(_ sampleBuffer: CMSampleBuffer) {
