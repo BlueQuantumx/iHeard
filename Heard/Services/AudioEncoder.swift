@@ -70,26 +70,22 @@ final class AudioEncoder {
         }
     }
 
-    func close() throws {
+    func close() async throws {
         guard let input = audioInput, let writer = assetWriter else { return }
 
         input.markAsFinished()
 
-        let semaphore = DispatchSemaphore(value: 0)
-        var finishError: Error?
-
-        writer.finishWriting {
-            finishError = writer.error
-            semaphore.signal()
+        let finishResult = await withCheckedContinuation { (continuation: CheckedContinuation<Error?, Never>) in
+            writer.finishWriting {
+                continuation.resume(returning: writer.error)
+            }
         }
-
-        semaphore.wait()
 
         assetWriter = nil
         audioInput = nil
         isOpen = false
 
-        if let error = finishError {
+        if let error = finishResult {
             logger.error("Finish writing failed: \(error.localizedDescription)")
             throw error
         }
@@ -99,7 +95,10 @@ final class AudioEncoder {
 
     deinit {
         if isOpen {
-            try? close()
+            let writer = assetWriter
+            let input = audioInput
+            input?.markAsFinished()
+            writer?.finishWriting {}
         }
     }
 }

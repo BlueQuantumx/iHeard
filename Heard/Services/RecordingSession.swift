@@ -20,6 +20,7 @@ final class RecordingSession: ObservableObject {
     private var currentEncoder: AudioEncoder?
     private var outputDirectory: URL?
     private var outputBookmark: Data?
+    private var recordedStore: RecordedTracksStore?
     private var trackStartTime: Date?
     private var currentTrackInfo: NowPlayingInfo?
     private var expectedTrackDuration: TimeInterval?
@@ -49,6 +50,7 @@ final class RecordingSession: ObservableObject {
 
     func setOutputDirectory(_ url: URL) throws {
         outputDirectory = url
+        recordedStore = RecordedTracksStore(directoryURL: url)
         let bookmark = try url.bookmarkData(
             options: .withSecurityScope,
             includingResourceValuesForKeys: nil,
@@ -172,6 +174,17 @@ final class RecordingSession: ObservableObject {
     private func tryStartNewTrack(_ info: NowPlayingInfo) {
         guard let outputDir = outputDirectory else { return }
 
+        if recordedStore?.isRecorded(
+            identifier: info.contentItemIdentifier,
+            title: info.title,
+            artist: info.artist
+        ) == true {
+            isWaitingForFreshTrack = true
+            currentFileName = nil
+            logger.info("Skipping already-recorded track: \(info.title ?? "?")")
+            return
+        }
+
         isWaitingForFreshTrack = false
         expectedTrackDuration = info.duration
 
@@ -200,7 +213,7 @@ final class RecordingSession: ObservableObject {
     private func finalizeCurrentTrack() async {
         guard let encoder = currentEncoder else { return }
 
-        try? encoder.close()
+        try? await encoder.close()
 
         let recordedDuration: TimeInterval
         if let start = trackStartTime {
@@ -237,6 +250,12 @@ final class RecordingSession: ObservableObject {
             )
 
             onRecordingComplete(info)
+            recordedStore?.markRecorded(
+                identifier: currentTrackInfo?.contentItemIdentifier,
+                title: currentTrackInfo?.title,
+                artist: currentTrackInfo?.artist,
+                album: currentTrackInfo?.album
+            )
             logger.info("Saved complete: \(fileURL.lastPathComponent) (\(recordedDuration)s)")
         } else {
             try? FileManager.default.removeItem(atPath: filePath)

@@ -8,28 +8,17 @@ struct RecordingsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Label("Recordings", systemImage: "music.note.list")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                Spacer()
-
-                Text("\(recordings.count) \(recordings.count == 1 ? "file" : "files")")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
+            header
 
             if recordings.isEmpty {
                 emptyState
             } else {
                 Table(recordings, selection: $selection) {
                     TableColumn("Title") { recording in
+                        let exists = fileExists(recording)
                         HStack(spacing: 10) {
-                            Image(systemName: "music.note")
-                                .foregroundStyle(.tertiary)
+                            Image(systemName: exists ? "music.note" : "music.note.slash")
+                                .foregroundColor(exists ? .secondary : .red)
                                 .font(.callout)
                                 .frame(width: 20)
 
@@ -97,6 +86,36 @@ struct RecordingsList: View {
             }
         }
         .frame(minHeight: 200)
+        .onAppear {
+            syncFilesOnDisk()
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Label("Recordings", systemImage: "music.note.list")
+                .font(.title2)
+                .fontWeight(.semibold)
+
+            Spacer()
+
+            HStack(spacing: 12) {
+                Text("\(recordings.count) \(recordings.count == 1 ? "file" : "files")")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+
+                Button {
+                    syncFilesOnDisk()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.callout)
+                }
+                .buttonStyle(.plain)
+                .help("Sync with disk")
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
     }
 
     private var emptyState: some View {
@@ -115,6 +134,25 @@ struct RecordingsList: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 48)
+    }
+
+    private func fileExists(_ recording: Recording) -> Bool {
+        FileManager.default.fileExists(atPath: recording.filePath)
+    }
+
+    private func syncFilesOnDisk() {
+        var hasChanges = false
+
+        for recording in recordings {
+            if !FileManager.default.fileExists(atPath: recording.filePath) {
+                modelContext.delete(recording)
+                hasChanges = true
+            }
+        }
+
+        if hasChanges {
+            try? modelContext.save()
+        }
     }
 
     private func revealSelectedInFinder() {

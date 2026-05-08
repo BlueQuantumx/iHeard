@@ -31,6 +31,7 @@ final class NowPlayingMonitor {
     private var stdoutPipe: Pipe?
     private var buffer = ""
     private var lastTrackIdentifier: String?
+    private var hasInitialTrack = false
 
     var onTrackChanged: ((NowPlayingInfo) -> Void)?
     var onInfoUpdated: ((NowPlayingInfo) -> Void)?
@@ -100,6 +101,8 @@ final class NowPlayingMonitor {
         process = nil
         isRunning = false
         buffer = ""
+        hasInitialTrack = false
+        lastTrackIdentifier = nil
         logger.info("NowPlaying monitor stopped")
     }
 
@@ -144,9 +147,13 @@ final class NowPlayingMonitor {
                 self.currentInfo = info
                 self.onInfoUpdated?(info)
 
-                if isNewTrack && self.lastTrackIdentifier != nil {
-                    self.onTrackChanged?(info)
-                    self.logger.info("Track changed: '\(info.title ?? "?")' by \(info.artist ?? "?")")
+                if isNewTrack {
+                    if self.hasInitialTrack {
+                        self.onTrackChanged?(info)
+                        self.logger.info("Track changed: '\(info.title ?? "?")' by \(info.artist ?? "?")")
+                    } else {
+                        self.hasInitialTrack = true
+                    }
                 }
             }
         } catch {
