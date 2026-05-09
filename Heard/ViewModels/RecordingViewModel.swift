@@ -18,7 +18,6 @@ final class RecordingViewModel: ObservableObject {
     @Published var displayInfo: NowPlayingInfo?
 
     private var modelContext: ModelContext?
-    private var displayMonitor: NowPlayingMonitor?
 
     private lazy var session: RecordingSession = {
         let s = RecordingSession { [weak self] info in
@@ -39,18 +38,12 @@ final class RecordingViewModel: ObservableObject {
             isSetupComplete = true
         }
 
-        startDisplayMonitor()
-    }
-
-    private func startDisplayMonitor() {
-        let monitor = NowPlayingMonitor()
-        monitor.onInfoUpdated = { [weak self] info in
+        let _ = NowPlayingMonitor.shared.addInfoObserver { [weak self] info in
             Task { @MainActor [weak self] in
                 self?.displayInfo = info
             }
         }
-        monitor.start()
-        displayMonitor = monitor
+        NowPlayingMonitor.shared.start()
     }
 
     func selectOutputDirectory() {
@@ -108,8 +101,9 @@ final class RecordingViewModel: ObservableObject {
 
     private func startTimer() {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self else { return }
             Task { @MainActor in
-                self?.tick()
+                self.tick()
             }
         }
     }

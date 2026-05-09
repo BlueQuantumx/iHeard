@@ -22,6 +22,8 @@ struct NowPlayingInfo {
 }
 
 final class NowPlayingMonitor {
+    static let shared = NowPlayingMonitor()
+
     private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "NowPlaying")
 
     private(set) var currentInfo: NowPlayingInfo?
@@ -33,8 +35,12 @@ final class NowPlayingMonitor {
     private var lastTrackIdentifier: String?
     private var hasInitialTrack = false
 
-    var onTrackChanged: ((NowPlayingInfo) -> Void)?
-    var onInfoUpdated: ((NowPlayingInfo) -> Void)?
+    struct ObserverToken {
+        fileprivate let id = UUID()
+    }
+
+    private var infoObservers: [(UUID, (NowPlayingInfo) -> Void)] = []
+    private var trackChangeObservers: [(UUID, (NowPlayingInfo) -> Void)] = []
 
     private let queue = DispatchQueue(label: "top.zeluyix.Heard.monitor", qos: .utility)
     private let notifyQueue = DispatchQueue.main
@@ -106,6 +112,28 @@ final class NowPlayingMonitor {
         logger.info("NowPlaying monitor stopped")
     }
 
+    func addInfoObserver(_ handler: @escaping (NowPlayingInfo) -> Void) -> ObserverToken {
+        let token = ObserverToken()
+        infoObservers.append((token.id, handler))
+        return token
+    }
+
+    func addTrackChangeObserver(_ handler: @escaping (NowPlayingInfo) -> Void) -> ObserverToken {
+        let token = ObserverToken()
+        trackChangeObservers.append((token.id, handler))
+        return token
+    }
+
+    func removeObserver(_ token: ObserverToken) {
+        infoObservers.removeAll { $0.0 == token.id }
+        trackChangeObservers.removeAll { $0.0 == token.id }
+    }
+
+    func removeAllObservers() {
+        infoObservers.removeAll()
+        trackChangeObservers.removeAll()
+    }
+
     private func processOutput(_ string: String) {
         buffer.append(string)
         let lines = buffer.components(separatedBy: "\n")
@@ -145,11 +173,18 @@ final class NowPlayingMonitor {
             notifyQueue.async { [weak self] in
                 guard let self else { return }
                 self.currentInfo = info
-                self.onInfoUpdated?(info)
+
+                let observers = self.infoObservers
+                for (_, observer) in observers {
+                    observer(info)
+                }
 
                 if isNewTrack {
                     if self.hasInitialTrack {
-                        self.onTrackChanged?(info)
+                        let trackObservers = self.trackChangeObservers
+                        for (_, observer) in trackObservers {
+                            observer(info)
+                        }
                         self.logger.info("Track changed: '\(info.title ?? "?")' by \(info.artist ?? "?")")
                     } else {
                         self.hasInitialTrack = true

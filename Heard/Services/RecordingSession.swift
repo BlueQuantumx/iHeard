@@ -14,9 +14,10 @@ final class RecordingSession: ObservableObject {
     @Published var currentFileName: String?
     @Published var errorMessage: String?
 
-    let monitor = NowPlayingMonitor()
     let captureEngine = AudioCaptureEngine()
 
+    private var infoObserverToken: NowPlayingMonitor.ObserverToken?
+    private var trackChangeObserverToken: NowPlayingMonitor.ObserverToken?
     private var currentEncoder: AudioEncoder?
     private var outputDirectory: URL?
     private var outputBookmark: Data?
@@ -78,7 +79,14 @@ final class RecordingSession: ObservableObject {
     }
 
     func setup() {
-        monitor.onInfoUpdated = { [weak self] info in
+        if let token = infoObserverToken {
+            NowPlayingMonitor.shared.removeObserver(token)
+        }
+        if let token = trackChangeObserverToken {
+            NowPlayingMonitor.shared.removeObserver(token)
+        }
+
+        infoObserverToken = NowPlayingMonitor.shared.addInfoObserver { [weak self] info in
             Task { @MainActor in
                 self?.currentTrackInfo = info
                 self?.currentTrackTitle = info.title
@@ -91,7 +99,7 @@ final class RecordingSession: ObservableObject {
             }
         }
 
-        monitor.onTrackChanged = { [weak self] info in
+        trackChangeObserverToken = NowPlayingMonitor.shared.addTrackChangeObserver { [weak self] info in
             Task { @MainActor in
                 self?.handleTrackChange(info)
             }
@@ -123,12 +131,18 @@ final class RecordingSession: ObservableObject {
         isWaitingForFreshTrack = true
 
         setup()
-        monitor.start()
 
         do {
             try await captureEngine.startCapture()
         } catch {
-            monitor.stop()
+            if let token = infoObserverToken {
+                NowPlayingMonitor.shared.removeObserver(token)
+                infoObserverToken = nil
+            }
+            if let token = trackChangeObserverToken {
+                NowPlayingMonitor.shared.removeObserver(token)
+                trackChangeObserverToken = nil
+            }
             outputDir.stopAccessingSecurityScopedResource()
             throw error
         }
@@ -138,7 +152,15 @@ final class RecordingSession: ObservableObject {
     }
 
     func stopRecording() async {
-        monitor.stop()
+        if let token = infoObserverToken {
+            NowPlayingMonitor.shared.removeObserver(token)
+            infoObserverToken = nil
+        }
+        if let token = trackChangeObserverToken {
+            NowPlayingMonitor.shared.removeObserver(token)
+            trackChangeObserverToken = nil
+        }
+
         await captureEngine.stopCapture()
 
         await finalizeCurrentTrack()

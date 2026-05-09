@@ -20,7 +20,7 @@ final class AudioEncoder {
     func open(sampleRate: Float64 = 44100, channels: UInt32 = 2) throws {
         let writer = try AVAssetWriter(url: fileURL, fileType: .m4a)
 
-        var outputSettings: [String: Any] = [
+        let outputSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatAppleLossless,
             AVSampleRateKey: sampleRate,
             AVNumberOfChannelsKey: channels,
@@ -75,9 +75,10 @@ final class AudioEncoder {
 
         input.markAsFinished()
 
+        nonisolated(unsafe) let w = writer
         let finishResult = await withCheckedContinuation { (continuation: CheckedContinuation<Error?, Never>) in
-            writer.finishWriting {
-                continuation.resume(returning: writer.error)
+            w.finishWriting {
+                continuation.resume(returning: w.error)
             }
         }
 
