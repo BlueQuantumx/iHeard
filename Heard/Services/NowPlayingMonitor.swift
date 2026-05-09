@@ -31,6 +31,7 @@ final class NowPlayingMonitor {
 
     private var process: Process?
     private var stdoutPipe: Pipe?
+    private var stderrPipe: Pipe?
     private var buffer = ""
     private var lastTrackIdentifier: String?
     private var hasInitialTrack = false
@@ -78,7 +79,6 @@ final class NowPlayingMonitor {
 
         let pipe = Pipe()
         process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
 
         let readHandle = pipe.fileHandleForReading
         readHandle.readabilityHandler = { [weak self] handle in
@@ -89,10 +89,30 @@ final class NowPlayingMonitor {
             }
         }
 
+        let errPipe = Pipe()
+        process.standardError = errPipe
+        errPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let self else { return }
+            if let string = String(data: data, encoding: .utf8) {
+                self.logger.warning("Monitor stderr: \(string.trimmingCharacters(in: .whitespacesAndNewlines))")
+            }
+        }
+
+        process.terminationHandler = { [weak self] proc in
+            let reason = proc.terminationReason
+            let status = proc.terminationStatus
+            self?.logger.warning("Monitor process exited: reason=\(reason.rawValue) status=\(status)")
+            DispatchQueue.main.async {
+                self?.isRunning = false
+            }
+        }
+
         do {
             try process.run()
             self.process = process
             self.stdoutPipe = pipe
+            self.stderrPipe = errPipe
             self.isRunning = true
             logger.info("NowPlaying monitor started via perl stream")
         } catch {
@@ -101,9 +121,12 @@ final class NowPlayingMonitor {
     }
 
     func stop() {
+        process?.terminationHandler = nil
         process?.terminate()
         stdoutPipe?.fileHandleForReading.readabilityHandler = nil
         stdoutPipe = nil
+        stderrPipe?.fileHandleForReading.readabilityHandler = nil
+        stderrPipe = nil
         process = nil
         isRunning = false
         buffer = ""

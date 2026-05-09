@@ -16,8 +16,10 @@ final class RecordingViewModel: ObservableObject {
     @Published var outputDirectory: URL?
     @Published var isSetupComplete = false
     @Published var displayInfo: NowPlayingInfo?
+    @Published var displayElapsed: TimeInterval = 0
 
     private var modelContext: ModelContext?
+    private var displayElapsedTimer: Timer?
 
     private lazy var session: RecordingSession = {
         let s = RecordingSession { [weak self] info in
@@ -38,12 +40,26 @@ final class RecordingViewModel: ObservableObject {
             isSetupComplete = true
         }
 
-        let _ = NowPlayingMonitor.shared.addInfoObserver { [weak self] info in
-            Task { @MainActor [weak self] in
-                self?.displayInfo = info
-            }
+        _ = NowPlayingMonitor.shared.addInfoObserver { [weak self] info in
+            self?.displayInfo = info
         }
         NowPlayingMonitor.shared.start()
+        startDisplayElapsedTimer()
+    }
+
+    private func startDisplayElapsedTimer() {
+        displayElapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let info = self.displayInfo else { return }
+                if info.isPlaying {
+                    let elapsed = info.elapsedTime ?? 0
+                    let now = Date().timeIntervalSince(info.timestamp)
+                    self.displayElapsed = elapsed + now
+                } else {
+                    self.displayElapsed = info.elapsedTime ?? 0
+                }
+            }
+        }
     }
 
     func selectOutputDirectory() {

@@ -48,7 +48,7 @@ struct HomeView: View {
 
                 if let duration = info.duration, duration > 0 {
                     progressSection(
-                        elapsed: info.elapsedTime ?? 0,
+                        elapsed: viewModel.displayElapsed,
                         duration: duration
                     )
                 }
