@@ -71,6 +71,7 @@ struct RecordingsList: View {
                     .width(ideal: 60)
                 }
                 .tableStyle(.inset)
+                .alternatingRowBackgrounds()
                 .contextMenu(forSelectionType: Recording.ID.self) { _ in
                     Button("Reveal in Finder") {
                         revealSelectedInFinder()

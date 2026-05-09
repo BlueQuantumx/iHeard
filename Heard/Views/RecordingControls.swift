@@ -7,168 +7,77 @@ struct RecordingControls: View {
     var body: some View {
         Group {
             if !viewModel.isSetupComplete {
-                folderSetupView
+                setupButton
             } else if viewModel.isRecording {
-                recordingActiveView
+                recordingBar
             } else {
-                readyView
+                readyBar
             }
         }
-        .padding(28)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .animation(.easeInOut(duration: 0.25), value: viewModel.isSetupComplete)
         .animation(.easeInOut(duration: 0.25), value: viewModel.isRecording)
     }
 
-    private var folderSetupView: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(.quaternary)
-                    .frame(width: 64, height: 64)
+    private var setupButton: some View {
+        Button {
+            viewModel.selectOutputDirectory()
+        } label: {
+            Label("Choose Output Folder…", systemImage: "folder.badge.plus")
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.small)
+    }
 
-                Image(systemName: "folder.badge.plus")
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-
-            VStack(spacing: 4) {
-                Text("Set Up Output Folder")
-                    .font(.title3)
-                    .fontWeight(.semibold)
-
-                Text("Select a folder where Heard will save\nyour captured audio recordings.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
+    private var readyBar: some View {
+        HStack(spacing: 10) {
             Button {
-                viewModel.selectOutputDirectory()
+                viewModel.startRecording()
             } label: {
-                Label("Choose Folder…", systemImage: "folder.badge.plus")
-                    .frame(minWidth: 140)
+                Label("Start Recording", systemImage: "record.circle.fill")
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .padding(.top, 4)
+            .controlSize(.small)
+            .tint(.red)
+
+            if let dir = viewModel.outputDirectory {
+                Label(dir.lastPathComponent, systemImage: "folder.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 
-    private var recordingActiveView: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(.red)
-                    .frame(width: 9, height: 9)
-                    .opacity(indicatorVisible ? 1 : 0.2)
-                    .animation(.easeInOut(duration: 0.6).repeatForever(), value: indicatorVisible)
-
-                Text("Recording")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.red)
-            }
-            .onAppear { indicatorVisible = false }
+    private var recordingBar: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(.red)
+                .frame(width: 8, height: 8)
+                .opacity(indicatorVisible ? 1 : 0.2)
+                .animation(.easeInOut(duration: 0.6).repeatForever(), value: indicatorVisible)
 
             Text(formatDuration(viewModel.elapsedTime))
-                .font(.system(size: 40, weight: .medium, design: .monospaced))
-                .contentTransition(.numericText())
+                .font(.system(.body, design: .monospaced))
                 .monospacedDigit()
+                .contentTransition(.numericText())
 
             if let fileName = viewModel.currentFileName {
-                VStack(spacing: 2) {
-                    Text(fileName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-
-                    if let title = viewModel.currentTitle {
-                        Text(title)
-                            .font(.body)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                    }
-
-                    if let artist = viewModel.currentArtist {
-                        Text(artist)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-            } else {
-                VStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-
-                    Text("Waiting for audio…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(fileName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: 180)
             }
 
             Button(role: .destructive) {
                 viewModel.stopRecording()
             } label: {
-                Label("Stop Recording", systemImage: "stop.fill")
-                    .frame(minWidth: 130)
+                Label("Stop", systemImage: "stop.fill")
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .padding(.top, 4)
+            .controlSize(.small)
         }
-    }
-
-    private var readyView: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20)
-                    .fill(.red.opacity(0.12))
-                    .frame(width: 72, height: 72)
-
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 30, weight: .medium))
-                    .foregroundStyle(.red)
-            }
-
-            VStack(spacing: 2) {
-                Text("Ready to Record")
-                    .font(.title3)
-                    .fontWeight(.semibold)
-
-                if let dir = viewModel.outputDirectory {
-                    Label(dir.lastPathComponent, systemImage: "folder.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-
-            HStack(spacing: 12) {
-                Button {
-                    viewModel.selectOutputDirectory()
-                } label: {
-                    Label("Change Folder", systemImage: "folder")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.borderless)
-                .help("Change output folder")
-
-                Button {
-                    viewModel.startRecording()
-                } label: {
-                    Label("Start Recording", systemImage: "record.circle.fill")
-                        .frame(minWidth: 140)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(.red)
-            }
-            .padding(.top, 4)
-        }
+        .onAppear { indicatorVisible = false }
     }
 
     private func formatDuration(_ seconds: TimeInterval) -> String {

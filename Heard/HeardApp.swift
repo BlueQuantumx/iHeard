@@ -17,9 +17,10 @@ struct HeardApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .frame(minWidth: 680, minHeight: 480)
+                .frame(minWidth: 720, minHeight: 500)
         }
         .modelContainer(sharedModelContainer)
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
+        .windowToolbarStyle(.unified)
     }
 }

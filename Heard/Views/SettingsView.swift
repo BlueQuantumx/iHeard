@@ -6,11 +6,6 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Settings")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                    .padding(.horizontal)
-
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {

@@ -4,7 +4,7 @@ import SwiftData
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel = RecordingViewModel()
-    @State private var selectedItem: SidebarItem?
+    @State private var selectedItem: SidebarItem? = .library
 
     enum SidebarItem: String, CaseIterable {
         case library
@@ -26,15 +26,18 @@ struct ContentView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        NavigationSplitView {
             sidebar
-                .frame(maxWidth: 220)
-
-            Divider()
-
-            mainContent
+                .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
+        } detail: {
+            detailContent
         }
-        .frame(minWidth: 680, minHeight: 480)
+        .navigationSplitViewStyle(.prominentDetail)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                RecordingControls(viewModel: viewModel)
+            }
+        }
         .onAppear {
             viewModel.setup(with: modelContext)
         }
@@ -72,24 +75,17 @@ struct ContentView: View {
         }
     }
 
-    private var mainContent: some View {
+    private var detailContent: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 16) {
-                RecordingControls(viewModel: viewModel)
-
-                if viewModel.isRecording || viewModel.currentTitle != nil {
-                    NowPlayingDisplay(viewModel: viewModel)
-                }
+            if viewModel.isRecording || viewModel.currentTitle != nil {
+                NowPlayingDisplay(viewModel: viewModel)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
             }
-            .padding(24)
-            .frame(maxWidth: 480)
 
-            if let selected = selectedItem {
-                Divider()
+            Divider()
 
-                contentForItem(selected)
-                    .background(.windowBackground)
-            }
+            contentForItem(selectedItem ?? .library)
         }
     }
 
