@@ -4,14 +4,16 @@ import SwiftData
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel = RecordingViewModel()
-    @State private var selectedItem: SidebarItem? = .library
+    @State private var selectedItem: SidebarItem? = .home
 
     enum SidebarItem: String, CaseIterable {
+        case home
         case library
         case settings
 
         var label: String {
             switch self {
+            case .home: return "Home"
             case .library: return "Library"
             case .settings: return "Settings"
             }
@@ -19,6 +21,7 @@ struct ContentView: View {
 
         var icon: String {
             switch self {
+            case .home: return "music.note.house"
             case .library: return "music.note.list"
             case .settings: return "gearshape"
             }
@@ -92,6 +95,8 @@ struct ContentView: View {
     @ViewBuilder
     private func contentForItem(_ item: SidebarItem) -> some View {
         switch item {
+        case .home:
+            HomeView(viewModel: viewModel)
         case .library:
             RecordingsList()
         case .settings:

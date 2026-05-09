@@ -15,8 +15,10 @@ final class RecordingViewModel: ObservableObject {
     @Published var showError = false
     @Published var outputDirectory: URL?
     @Published var isSetupComplete = false
+    @Published var displayInfo: NowPlayingInfo?
 
     private var modelContext: ModelContext?
+    private var displayMonitor: NowPlayingMonitor?
 
     private lazy var session: RecordingSession = {
         let s = RecordingSession { [weak self] info in
@@ -36,6 +38,19 @@ final class RecordingViewModel: ObservableObject {
             outputDirectory = savedDir
             isSetupComplete = true
         }
+
+        startDisplayMonitor()
+    }
+
+    private func startDisplayMonitor() {
+        let monitor = NowPlayingMonitor()
+        monitor.onInfoUpdated = { [weak self] info in
+            Task { @MainActor [weak self] in
+                self?.displayInfo = info
+            }
+        }
+        monitor.start()
+        displayMonitor = monitor
     }
 
     func selectOutputDirectory() {
