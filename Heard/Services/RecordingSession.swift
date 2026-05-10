@@ -24,8 +24,11 @@ final class RecordingSession: ObservableObject {
     private var recordedStore: RecordedTracksStore?
     private var trackStartTime: Date?
     private var currentTrackInfo: NowPlayingInfo?
+    private var previousTrackInfo: NowPlayingInfo?
     private var expectedTrackDuration: TimeInterval?
     private var isWaitingForFreshTrack = true
+    private var isTrackPaused = false
+    private var isTrackSeeked = false
 
     private let onRecordingComplete: (RecordingCompletedInfo) -> Void
 
@@ -78,6 +81,13 @@ final class RecordingSession: ObservableObject {
         return nil
     }
 
+    private func ensureRecordedStore() {
+        guard recordedStore == nil, let dir = outputDirectory else { return }
+        guard dir.startAccessingSecurityScopedResource() else { return }
+        recordedStore = RecordedTracksStore(directoryURL: dir)
+        dir.stopAccessingSecurityScopedResource()
+    }
+
     func setup() {
         if let token = infoObserverToken {
             NowPlayingMonitor.shared.removeObserver(token)
@@ -88,13 +98,35 @@ final class RecordingSession: ObservableObject {
 
         infoObserverToken = NowPlayingMonitor.shared.addInfoObserver { [weak self] info in
             Task { @MainActor in
-                self?.currentTrackInfo = info
-                self?.currentTrackTitle = info.title
-                self?.currentTrackArtist = info.artist
-                self?.currentTrackAlbum = info.album
+                guard let self else { return }
 
-                if self?.isWaitingForFreshTrack == true, info.elapsedTime ?? 99 < 3 {
-                    self?.tryStartNewTrack(info)
+                let previousInfo = self.currentTrackInfo
+                let isSameTrack = previousInfo?.trackIdentifier == info.trackIdentifier
+
+                if !isSameTrack {
+                    self.previousTrackInfo = previousInfo
+                }
+
+                self.currentTrackInfo = info
+                self.currentTrackTitle = info.title
+                self.currentTrackArtist = info.artist
+                self.currentTrackAlbum = info.album
+
+                if self.currentEncoder != nil {
+                    if !info.isPlaying {
+                        self.isTrackPaused = true
+                    }
+
+                    if isSameTrack,
+                       let prev = previousInfo?.elapsedTime,
+                       let elapsed = info.elapsedTime,
+                       abs(elapsed - prev) > 4.0 {
+                        self.isTrackSeeked = true
+                    }
+                }
+
+                if self.isWaitingForFreshTrack == true, info.elapsedTime ?? 99 < 3 {
+                    self.tryStartNewTrack(info)
                 }
             }
         }
@@ -127,6 +159,8 @@ final class RecordingSession: ObservableObject {
             throw NSError(domain: "RecordingSession", code: -2,
                           userInfo: [NSLocalizedDescriptionKey: "Cannot access output directory"])
         }
+
+        ensureRecordedStore()
 
         isWaitingForFreshTrack = true
 
@@ -209,6 +243,9 @@ final class RecordingSession: ObservableObject {
 
         isWaitingForFreshTrack = false
         expectedTrackDuration = info.duration
+        isTrackPaused = false
+        isTrackSeeked = false
+        previousTrackInfo = nil
 
         let fileName = FileNameGenerator.generate(
             title: info.title,
@@ -247,21 +284,23 @@ final class RecordingSession: ObservableObject {
         let filePath = encoder.fileURL.path
         let fileURL = encoder.fileURL
 
-        let isComplete: Bool
+        let endedNaturally: Bool
         if let expected = expectedTrackDuration, expected > 0 {
-            isComplete = recordedDuration >= expected * 0.85
+            endedNaturally = recordedDuration >= expected - 2.0
         } else {
-            isComplete = recordedDuration >= 30
+            endedNaturally = recordedDuration >= 30
         }
 
-        if isComplete {
+        let shouldSave = !isTrackPaused && !isTrackSeeked && endedNaturally
+
+        if shouldSave {
             let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
 
             let info = RecordingCompletedInfo(
-                title: currentTrackInfo?.title,
-                artist: currentTrackInfo?.artist,
-                album: currentTrackInfo?.album,
-                sourceAppName: currentTrackInfo?.bundleIdentifier,
+                title: previousTrackInfo?.title ?? currentTrackInfo?.title,
+                artist: previousTrackInfo?.artist ?? currentTrackInfo?.artist,
+                album: previousTrackInfo?.album ?? currentTrackInfo?.album,
+                sourceAppName: previousTrackInfo?.bundleIdentifier ?? currentTrackInfo?.bundleIdentifier,
                 fileName: fileURL.lastPathComponent,
                 filePath: filePath,
                 duration: recordedDuration,
@@ -273,20 +312,28 @@ final class RecordingSession: ObservableObject {
 
             onRecordingComplete(info)
             recordedStore?.markRecorded(
-                identifier: currentTrackInfo?.contentItemIdentifier,
-                title: currentTrackInfo?.title,
-                artist: currentTrackInfo?.artist,
-                album: currentTrackInfo?.album
+                identifier: previousTrackInfo?.contentItemIdentifier ?? currentTrackInfo?.contentItemIdentifier,
+                title: previousTrackInfo?.title ?? currentTrackInfo?.title,
+                artist: previousTrackInfo?.artist ?? currentTrackInfo?.artist,
+                album: previousTrackInfo?.album ?? currentTrackInfo?.album
             )
-            logger.info("Saved complete: \(fileURL.lastPathComponent) (\(recordedDuration)s)")
+            logger.info("Saved: \(fileURL.lastPathComponent) (\(String(format: "%.1f", recordedDuration))s)")
         } else {
             try? FileManager.default.removeItem(atPath: filePath)
-            logger.info("Discarded partial: \(fileURL.lastPathComponent) (\(recordedDuration)s / expected \(self.expectedTrackDuration ?? 0)s)")
+
+            var reasons: [String] = []
+            if isTrackPaused { reasons.append("paused") }
+            if isTrackSeeked { reasons.append("seeked") }
+            if !endedNaturally { reasons.append("not-ended(\(String(format: "%.1f", recordedDuration))s)") }
+            logger.info("Discarded: \(fileURL.lastPathComponent) reasons: \(reasons.joined(separator: ", "))")
         }
 
         currentEncoder = nil
+        previousTrackInfo = nil
         trackStartTime = nil
         expectedTrackDuration = nil
+        isTrackPaused = false
+        isTrackSeeked = false
     }
 
     private func handleAudioSample(_ sampleBuffer: CMSampleBuffer) {
