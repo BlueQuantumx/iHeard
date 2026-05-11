@@ -98,7 +98,7 @@ struct ContentView: View {
         case .home:
             HomeView(viewModel: viewModel)
         case .library:
-            RecordingsList()
+            RecordingsList(viewModel: viewModel)
         case .settings:
             SettingsView(viewModel: viewModel)
         }

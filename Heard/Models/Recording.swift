@@ -8,6 +8,7 @@ final class Recording {
     var artist: String?
     var album: String?
     var sourceAppName: String?
+    var libraryFolder: String?
     var fileName: String
     var filePath: String
     var duration: TimeInterval
@@ -24,6 +25,7 @@ final class Recording {
         artist: String? = nil,
         album: String? = nil,
         sourceAppName: String? = nil,
+        libraryFolder: String? = nil,
         fileName: String,
         filePath: String,
         duration: TimeInterval = 0,
@@ -39,6 +41,7 @@ final class Recording {
         self.artist = artist
         self.album = album
         self.sourceAppName = sourceAppName
+        self.libraryFolder = libraryFolder
         self.fileName = fileName
         self.filePath = filePath
         self.duration = duration

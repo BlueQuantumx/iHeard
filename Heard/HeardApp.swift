@@ -4,7 +4,7 @@ import SwiftData
 @main
 struct HeardApp: App {
     var sharedModelContainer: ModelContainer = {
-        let schema = Schema([Recording.self])
+        let schema = Schema([Recording.self, MusicLibrary.self])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {

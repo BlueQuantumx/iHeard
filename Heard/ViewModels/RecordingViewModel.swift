@@ -17,6 +17,8 @@ final class RecordingViewModel: ObservableObject {
     @Published var isSetupComplete = false
     @Published var displayInfo: NowPlayingInfo?
     @Published var displayElapsed: TimeInterval = 0
+    @Published var libraries: [MusicLibrary] = []
+    @Published var currentLibrary: MusicLibrary?
 
     private var modelContext: ModelContext?
     private var displayElapsedTimer: Timer?
@@ -31,12 +33,18 @@ final class RecordingViewModel: ObservableObject {
     private var timer: Timer?
 
     var hasOutputDirectory: Bool { outputDirectory != nil }
+    var hasLibrary: Bool { currentLibrary != nil }
 
     func setup(with modelContext: ModelContext) {
         self.modelContext = modelContext
 
         if let savedDir = session.loadSavedOutputDirectory() {
             outputDirectory = savedDir
+        }
+
+        loadLibraries()
+
+        if currentLibrary != nil, outputDirectory != nil {
             isSetupComplete = true
         }
 
@@ -74,16 +82,59 @@ final class RecordingViewModel: ObservableObject {
             do {
                 try session.setOutputDirectory(url)
                 outputDirectory = url
-                isSetupComplete = true
+                updateSetupComplete()
             } catch {
                 showError(message: "Failed to access folder: \(error.localizedDescription)")
             }
         }
     }
 
+    private func updateSetupComplete() {
+        isSetupComplete = outputDirectory != nil && currentLibrary != nil
+    }
+
+    func selectLibrary(_ library: MusicLibrary) {
+        currentLibrary = library
+        session.setLibrary(folderName: library.folderName)
+        updateSetupComplete()
+    }
+
+    func createLibrary(name: String) {
+        guard let context = modelContext else { return }
+        let library = MusicLibrary(name: name)
+        context.insert(library)
+        try? context.save()
+        loadLibraries()
+        if currentLibrary == nil {
+            selectLibrary(library)
+        }
+    }
+
+    func deleteLibrary(_ library: MusicLibrary) {
+        guard let context = modelContext else { return }
+        if currentLibrary?.id == library.id {
+            currentLibrary = nil
+            session.setLibrary(folderName: nil)
+        }
+        context.delete(library)
+        try? context.save()
+        loadLibraries()
+        updateSetupComplete()
+    }
+
+    private func loadLibraries() {
+        guard let context = modelContext else { return }
+        let descriptor = FetchDescriptor<MusicLibrary>(sortBy: [SortDescriptor(\.createdAt)])
+        libraries = (try? context.fetch(descriptor)) ?? []
+
+        if currentLibrary == nil, let first = libraries.first {
+            selectLibrary(first)
+        }
+    }
+
     func startRecording() {
-        guard outputDirectory != nil else {
-            showError(message: "Please select an output folder first")
+        guard outputDirectory != nil, currentLibrary != nil else {
+            showError(message: "Please select an output folder and a library first")
             return
         }
 
@@ -153,6 +204,7 @@ final class RecordingViewModel: ObservableObject {
             artist: info.artist,
             album: info.album,
             sourceAppName: info.sourceAppName,
+            libraryFolder: info.libraryFolder,
             fileName: info.fileName,
             filePath: info.filePath,
             duration: info.duration,

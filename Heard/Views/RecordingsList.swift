@@ -2,9 +2,18 @@ import SwiftUI
 import SwiftData
 
 struct RecordingsList: View {
-    @Query(sort: \Recording.startedAt, order: .reverse) private var recordings: [Recording]
+    @ObservedObject var viewModel: RecordingViewModel
+    @Query(sort: \Recording.startedAt, order: .reverse) private var allRecordings: [Recording]
     @Environment(\.modelContext) private var modelContext
     @State private var selection: Set<Recording.ID> = []
+    @State private var libraryFilter: String?
+
+    private var recordings: [Recording] {
+        if let filter = libraryFilter {
+            return allRecordings.filter { $0.libraryFolder == filter }
+        }
+        return allRecordings
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -56,6 +65,15 @@ struct RecordingsList: View {
                     }
                     .width(ideal: 80)
 
+                    TableColumn("Library") { recording in
+                        if let lib = recording.libraryFolder {
+                            Text(lib)
+                                .font(.callout)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .width(ideal: 80)
+
                     TableColumn("Duration") { recording in
                         Text(formatDuration(recording.duration))
                             .font(.callout)
@@ -100,6 +118,8 @@ struct RecordingsList: View {
 
             Spacer()
 
+            libraryFilterPicker
+
             HStack(spacing: 12) {
                 Text("\(recordings.count) \(recordings.count == 1 ? "file" : "files")")
                     .font(.callout)
@@ -117,6 +137,21 @@ struct RecordingsList: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
+    }
+
+    private var libraryFilterPicker: some View {
+        Picker("Library", selection: $libraryFilter) {
+            Text("All Libraries").tag(nil as String?)
+            Divider()
+            ForEach(viewModel.libraries, id: \.folderName) { library in
+                Text(library.name).tag(library.folderName as String?)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .controlSize(.small)
+        .frame(width: 160)
+        .help("Filter by library")
     }
 
     private var emptyState: some View {
@@ -144,7 +179,7 @@ struct RecordingsList: View {
     private func syncFilesOnDisk() {
         var hasChanges = false
 
-        for recording in recordings {
+        for recording in allRecordings {
             if !FileManager.default.fileExists(atPath: recording.filePath) {
                 modelContext.delete(recording)
                 hasChanges = true

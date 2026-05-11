@@ -30,6 +30,9 @@ struct RecordingControls: View {
 
     private var readyBar: some View {
         HStack(spacing: 10) {
+            libraryPicker
+                .frame(width: 140)
+
             Button {
                 viewModel.startRecording()
             } label: {
@@ -39,11 +42,14 @@ struct RecordingControls: View {
             .controlSize(.small)
             .tint(.red)
 
-            if let dir = viewModel.outputDirectory {
-                Label(dir.lastPathComponent, systemImage: "folder.fill")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            if let dir = viewModel.outputDirectory, let lib = viewModel.currentLibrary {
+                Label(
+                    dir.appendingPathComponent(lib.folderName).lastPathComponent,
+                    systemImage: "folder.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
         }
     }
@@ -69,6 +75,15 @@ struct RecordingControls: View {
                     .frame(maxWidth: 180)
             }
 
+            if let lib = viewModel.currentLibrary {
+                Text(lib.name)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
+            }
+
             Button(role: .destructive) {
                 viewModel.stopRecording()
             } label: {
@@ -78,6 +93,28 @@ struct RecordingControls: View {
             .controlSize(.small)
         }
         .onAppear { indicatorVisible = false }
+    }
+
+    private var libraryPicker: some View {
+        Picker("Library", selection: Binding(
+            get: { viewModel.currentLibrary?.id },
+            set: { id in
+                if let lib = viewModel.libraries.first(where: { $0.id == id }) {
+                    viewModel.selectLibrary(lib)
+                }
+            }
+        )) {
+            if viewModel.currentLibrary == nil {
+                Text("Select Library").tag(nil as UUID?)
+            }
+            ForEach(viewModel.libraries) { library in
+                Text(library.name).tag(library.id as UUID?)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .controlSize(.small)
+        .help("Recording library")
     }
 
     private func formatDuration(_ seconds: TimeInterval) -> String {
