@@ -24,10 +24,7 @@ struct NowPlayingInfo {
 final class NowPlayingMonitor {
     static let shared = NowPlayingMonitor()
 
-    private let logger = Logger(
-        subsystem: "top.zeluyix.Heard",
-        category: "NowPlaying"
-    )
+    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "NowPlaying")
 
     private(set) var currentInfo: NowPlayingInfo?
     private(set) var isRunning = false
@@ -39,8 +36,6 @@ final class NowPlayingMonitor {
     private var currentState: [String: Any] = [:]
     private var lastTrackIdentifier: String?
     private var hasInitialTrack = false
-    private var pendingNotifyWorkItem: DispatchWorkItem?
-    private var pendingIsNewTrack = false
 
     struct ObserverToken {
         fileprivate let id = UUID()
@@ -49,10 +44,6 @@ final class NowPlayingMonitor {
     private var infoObservers: [(UUID, (NowPlayingInfo) -> Void)] = []
     private var trackChangeObservers: [(UUID, (NowPlayingInfo) -> Void)] = []
 
-    private let queue = DispatchQueue(
-        label: "top.zeluyix.Heard.monitor",
-        qos: .utility
-    )
     private let notifyQueue = DispatchQueue.main
 
     func start() {
@@ -63,12 +54,8 @@ final class NowPlayingMonitor {
             return
         }
 
-        let perlScriptURL = resourcesURL.appendingPathComponent(
-            "mediaremote-adapter.pl"
-        )
-        let frameworkURL = resourcesURL.appendingPathComponent(
-            "MediaRemoteAdapter.framework"
-        )
+        let perlScriptURL = resourcesURL.appendingPathComponent("mediaremote-adapter.pl")
+        let frameworkURL = resourcesURL.appendingPathComponent("MediaRemoteAdapter.framework")
 
         guard FileManager.default.fileExists(atPath: perlScriptURL.path) else {
             logger.error("Perl script not found at \(perlScriptURL.path)")
@@ -86,7 +73,7 @@ final class NowPlayingMonitor {
             perlScriptURL.path,
             frameworkURL.path,
             "stream",
-            "--no-artwork",
+            "--no-artwork"
         ]
 
         let pipe = Pipe()
@@ -103,23 +90,18 @@ final class NowPlayingMonitor {
 
         let errPipe = Pipe()
         process.standardError = errPipe
-        errPipe.fileHandleForReading.readabilityHandler = {
-            [weak self] handle in
+        errPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard !data.isEmpty, let self else { return }
             if let string = String(data: data, encoding: .utf8) {
-                self.logger.warning(
-                    "Monitor stderr: \(string.trimmingCharacters(in: .whitespacesAndNewlines))"
-                )
+                self.logger.warning("Monitor stderr: \(string.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
         }
 
         process.terminationHandler = { [weak self] proc in
             let reason = proc.terminationReason
             let status = proc.terminationStatus
-            self?.logger.warning(
-                "Monitor process exited: reason=\(reason.rawValue) status=\(status)"
-            )
+            self?.logger.warning("Monitor process exited: reason=\(reason.rawValue) status=\(status)")
             DispatchQueue.main.async {
                 self?.isRunning = false
             }
@@ -133,9 +115,7 @@ final class NowPlayingMonitor {
             self.isRunning = true
             logger.info("NowPlaying monitor started via perl stream")
         } catch {
-            logger.error(
-                "Failed to start monitor process: \(error.localizedDescription)"
-            )
+            logger.error("Failed to start monitor process: \(error.localizedDescription)")
         }
     }
 
@@ -155,17 +135,13 @@ final class NowPlayingMonitor {
         logger.info("NowPlaying monitor stopped")
     }
 
-    func addInfoObserver(_ handler: @escaping (NowPlayingInfo) -> Void)
-        -> ObserverToken
-    {
+    func addInfoObserver(_ handler: @escaping (NowPlayingInfo) -> Void) -> ObserverToken {
         let token = ObserverToken()
         infoObservers.append((token.id, handler))
         return token
     }
 
-    func addTrackChangeObserver(_ handler: @escaping (NowPlayingInfo) -> Void)
-        -> ObserverToken
-    {
+    func addTrackChangeObserver(_ handler: @escaping (NowPlayingInfo) -> Void) -> ObserverToken {
         let token = ObserverToken()
         trackChangeObservers.append((token.id, handler))
         return token
@@ -182,7 +158,6 @@ final class NowPlayingMonitor {
     }
 
     private func processOutput(_ string: String) {
-        logger.debug("\(string)")
         buffer.append(string)
         let lines = buffer.components(separatedBy: "\n")
         buffer = lines.last ?? ""
@@ -198,26 +173,25 @@ final class NowPlayingMonitor {
         guard let data = line.data(using: .utf8) else { return }
 
         do {
-            guard
-                let json = try JSONSerialization.jsonObject(with: data)
-                    as? [String: Any]
-            else { return }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
 
             let type = json["type"] as? String
             guard type == nil || type == "data" else { return }
 
             let diff = json["diff"] as? Bool ?? false
 
-            
-            guard let payload = json["payload"] as? [String: Any] else {
-                fatalError("No payload in output!")
+            let payload: [String: Any]
+            if let p = json["payload"] as? [String: Any] {
+                payload = p
+            } else {
+                payload = json
             }
 
             let mergedState: [String: Any]
             if diff && !currentState.isEmpty {
                 let prev = currentState
                 mergedState = mergeDiff(payload, into: prev)
-                let changed = changedKeys(in: payload, from: prev)
+                let changed = diffDesc(payload, from: prev)
                 if !changed.isEmpty {
                     logger.info("[diff] \(changed)")
                 }
@@ -229,64 +203,51 @@ final class NowPlayingMonitor {
             let info = extractInfo(from: mergedState)
 
             let trackId = info.trackIdentifier
-            let isNewTrack =
-                trackId != lastTrackIdentifier && trackId != "unknown"
+            let isNewTrack = trackId != lastTrackIdentifier && trackId != "unknown"
             if trackId != lastTrackIdentifier {
                 lastTrackIdentifier = trackId
             }
 
-            pendingNotifyWorkItem?.cancel()
-            pendingIsNewTrack = pendingIsNewTrack || isNewTrack
-
-            let workItem = DispatchWorkItem { [weak self] in
+            notifyQueue.async { [weak self] in
                 guard let self else { return }
-                let latest = self.currentInfo ?? info
-                self.currentInfo = latest
-                let isNew = self.pendingIsNewTrack
-                self.pendingIsNewTrack = false
+                self.currentInfo = info
 
                 let observers = self.infoObservers
                 for (_, observer) in observers {
-                    observer(latest)
+                    observer(info)
                 }
 
-                if isNew {
+                if isNewTrack {
                     if self.hasInitialTrack {
                         let trackObservers = self.trackChangeObservers
                         for (_, observer) in trackObservers {
-                            observer(latest)
+                            observer(info)
                         }
-                        self.logger.info(
-                            "Track changed: '\(latest.title ?? "?")' by \(latest.artist ?? "?")"
-                        )
+                        self.logger.info("Track changed: '\(info.title ?? "?")' by \(info.artist ?? "?")")
                     } else {
                         self.hasInitialTrack = true
-                        self.logger.info(
-                            "Initial track: '\(latest.title ?? "?")' by \(latest.artist ?? "?") | playing: \(latest.isPlaying)"
-                        )
-                    }
-                } else if latest.title != nil || latest.artist != nil {
-                    if diff {
-                        let changed = self.changedKeys(
-                            in: payload,
-                            from: self.currentState
-                        )
-                        if !changed.isEmpty {
-                            self.logger.info("[diff] \(changed)")
-                        }
+                        self.logger.info("Initial track: '\(info.title ?? "?")' by \(info.artist ?? "?") | playing: \(info.isPlaying)")
                     }
                 }
             }
-            pendingNotifyWorkItem = workItem
-            notifyQueue.asyncAfter(deadline: .now() + 0.1, execute: workItem)
         } catch {
             // skip unparseable lines
         }
     }
 
-    private func changedKeys(in diff: [String: Any], from state: [String: Any])
-        -> String
-    {
+    private func mergeDiff(_ diff: [String: Any], into state: [String: Any]) -> [String: Any] {
+        var updated = state
+        for (key, value) in diff {
+            if value is NSNull {
+                updated.removeValue(forKey: key)
+            } else {
+                updated[key] = value
+            }
+        }
+        return updated
+    }
+
+    private func diffDesc(_ diff: [String: Any], from state: [String: Any]) -> String {
         var parts: [String] = []
         for (key, value) in diff {
             let old = state[key]
@@ -299,23 +260,6 @@ final class NowPlayingMonitor {
             }
         }
         return parts.joined(separator: " | ")
-    }
-
-    private func mergeDiff(_ diff: [String: Any], into state: [String: Any])
-        -> [String: Any]
-    {
-        var updated = state
-
-        for (key, value) in diff {
-            if value is NSNull {
-
-                updated.removeValue(forKey: key)
-            } else {
-                updated[key] = value
-            }
-        }
-
-        return updated
     }
 
     private func extractInfo(from dict: [String: Any]) -> NowPlayingInfo {
