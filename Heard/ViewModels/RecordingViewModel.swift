@@ -60,9 +60,7 @@ final class RecordingViewModel: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self, let info = self.displayInfo else { return }
                 if info.isPlaying {
-                    let elapsed = info.elapsedTime ?? 0
-                    let now = Date().timeIntervalSince(info.timestamp)
-                    self.displayElapsed = elapsed + now
+                    self.displayElapsed = info.estimatedElapsedTime() ?? 0
                 } else {
                     self.displayElapsed = info.elapsedTime ?? 0
                 }

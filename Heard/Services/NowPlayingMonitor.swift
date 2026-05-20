@@ -19,6 +19,24 @@ struct NowPlayingInfo {
         let parts = [title, artist, album].compactMap { $0 }
         return parts.isEmpty ? "unknown" : parts.joined(separator: "|")
     }
+
+    // `elapsedTime` is the playback position at `timestamp`, not necessarily "now".
+    func estimatedElapsedTime(at referenceDate: Date = Date()) -> TimeInterval? {
+        guard let elapsedTime else { return nil }
+
+        let effectiveElapsed: TimeInterval
+        if isPlaying {
+            effectiveElapsed = elapsedTime + max(0, referenceDate.timeIntervalSince(timestamp))
+        } else {
+            effectiveElapsed = elapsedTime
+        }
+
+        let clampedElapsed = max(0, effectiveElapsed)
+        if let duration, duration > 0 {
+            return min(clampedElapsed, duration)
+        }
+        return clampedElapsed
+    }
 }
 
 final class NowPlayingMonitor {
@@ -45,6 +63,7 @@ final class NowPlayingMonitor {
     private var trackChangeObservers: [(UUID, (NowPlayingInfo) -> Void)] = []
 
     private let notifyQueue = DispatchQueue.main
+    private let iso8601Formatter = ISO8601DateFormatter()
 
     func start() {
         guard !isRunning else { return }
@@ -273,8 +292,79 @@ final class NowPlayingMonitor {
             isPlaying: (dict["playing"] as? Bool) ?? false,
             contentItemIdentifier: dict["contentItemIdentifier"] as? String,
             uniqueIdentifier: dict["uniqueIdentifier"] as? String,
-            timestamp: Date()
+            timestamp: extractTimestamp(from: dict)
         )
+    }
+
+    private func extractTimestamp(from dict: [String: Any]) -> Date {
+        if let rawMicros = dict["timestampEpochMicros"] as? NSNumber,
+           let date = dateFromRawTimestamp(rawMicros.doubleValue, defaultUnit: .microseconds) {
+            return date
+        }
+
+        if let rawTimestamp = dict["timestamp"] as? NSNumber,
+           let date = dateFromRawTimestamp(rawTimestamp.doubleValue, defaultUnit: .seconds) {
+            return date
+        }
+
+        if let timestampString = dict["timestamp"] as? String,
+           let date = dateFromTimestampString(timestampString) {
+            return date
+        }
+
+        return Date()
+    }
+
+    private func dateFromTimestampString(_ raw: String) -> Date? {
+        if let date = iso8601Formatter.date(from: raw) {
+            return date
+        }
+
+        if let numericValue = Double(raw) {
+            return dateFromRawTimestamp(numericValue, defaultUnit: .seconds)
+        }
+
+        return nil
+    }
+
+    private func dateFromRawTimestamp(_ raw: Double, defaultUnit: TimestampUnit) -> Date? {
+        guard raw.isFinite, raw > 0 else { return nil }
+
+        let seconds: Double
+        switch inferredTimestampUnit(for: raw, defaultUnit: defaultUnit) {
+        case .seconds:
+            seconds = raw
+        case .milliseconds:
+            seconds = raw / 1_000
+        case .microseconds:
+            seconds = raw / 1_000_000
+        case .nanoseconds:
+            seconds = raw / 1_000_000_000
+        }
+
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    private func inferredTimestampUnit(for raw: Double, defaultUnit: TimestampUnit) -> TimestampUnit {
+        switch raw {
+        case 100_000_000_000_000_000...:
+            return .nanoseconds
+        case 100_000_000_000_000...:
+            return .microseconds
+        case 100_000_000_000...:
+            return .milliseconds
+        case 1_000_000_000...:
+            return defaultUnit
+        default:
+            return defaultUnit
+        }
+    }
+
+    private enum TimestampUnit {
+        case seconds
+        case milliseconds
+        case microseconds
+        case nanoseconds
     }
 
     deinit {
