@@ -5,21 +5,52 @@ import SwiftData
 final class MusicLibrary {
     var id: UUID
     var name: String
-    var folderName: String
+    var directoryPath: String
+    var directoryBookmarkData: Data?
     var createdAt: Date
 
-    init(name: String) {
+    init(name: String, directoryURL: URL) throws {
         self.id = UUID()
         self.name = name
-        self.folderName = MusicLibrary.sanitizeFolderName(name)
+        self.directoryPath = directoryURL.path
+        self.directoryBookmarkData = try directoryURL.bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
         self.createdAt = Date()
     }
 
-    static func sanitizeFolderName(_ name: String) -> String {
-        let invalidChars = CharacterSet(charactersIn: "/\\?%*:|\"<>")
-        let components = name.components(separatedBy: invalidChars)
-        let cleaned = components.joined(separator: "_")
-        let trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Library" : trimmed
+    func setDirectory(_ directoryURL: URL) throws {
+        directoryPath = directoryURL.path
+        directoryBookmarkData = try directoryURL.bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+    }
+
+    func resolvedDirectoryURL() -> URL? {
+        guard !directoryPath.isEmpty else { return nil }
+
+        if let directoryBookmarkData {
+            var isStale = false
+            if let url = try? URL(
+                resolvingBookmarkData: directoryBookmarkData,
+                options: .withSecurityScope,
+                bookmarkDataIsStale: &isStale
+            ) {
+                if isStale {
+                    try? setDirectory(url)
+                }
+                return url
+            }
+        }
+
+        return URL(fileURLWithPath: directoryPath, isDirectory: true)
+    }
+
+    var displayPath: String {
+        resolvedDirectoryURL()?.path ?? directoryPath
     }
 }

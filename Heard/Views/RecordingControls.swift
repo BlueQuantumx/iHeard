@@ -20,9 +20,10 @@ struct RecordingControls: View {
 
     private var setupButton: some View {
         Button {
-            viewModel.selectOutputDirectory()
+            // Create a new default library if none exist
+            viewModel.createLibrary(name: "Library")
         } label: {
-            Label("Choose Output Folder…", systemImage: "folder.badge.plus")
+            Label("Create Library…", systemImage: "folder.badge.plus")
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.small)
@@ -42,9 +43,9 @@ struct RecordingControls: View {
             .controlSize(.small)
             .tint(.red)
 
-            if let dir = viewModel.outputDirectory, let lib = viewModel.currentLibrary {
+            if let lib = viewModel.currentLibrary {
                 Label(
-                    dir.appendingPathComponent(lib.folderName).lastPathComponent,
+                    lib.name,
                     systemImage: "folder.fill"
                 )
                 .font(.caption)

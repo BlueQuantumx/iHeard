@@ -9,68 +9,12 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                outputFolderSection
                 librariesSection
                 formatSection
             }
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity)
         }
-    }
-
-    private var outputFolderSection: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Image(systemName: "folder.fill")
-                        .foregroundStyle(.blue)
-                        .font(.title3)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Output Folder")
-                            .font(.headline)
-
-                        if let dir = viewModel.outputDirectory {
-                            Text(dir.path)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                                .truncationMode(.middle)
-                        } else {
-                            Text("No folder selected")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    Spacer()
-
-                    Button {
-                        viewModel.selectOutputDirectory()
-                    } label: {
-                        Label(
-                            viewModel.outputDirectory != nil ? "Change…" : "Choose…",
-                            systemImage: "folder.badge.plus"
-                        )
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .labelStyle(.titleOnly)
-                }
-
-                if viewModel.outputDirectory != nil {
-                    Button("Open in Finder") {
-                        if let dir = viewModel.outputDirectory {
-                            NSWorkspace.shared.open(dir)
-                        }
-                    }
-                    .buttonStyle(.link)
-                    .font(.caption)
-                }
-            }
-            .padding(8)
-        }
-        .padding(.horizontal)
     }
 
     private var librariesSection: some View {
@@ -129,13 +73,11 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(library.name)
                     .font(.body)
-                if let dir = viewModel.outputDirectory {
-                    Text(dir.appendingPathComponent(library.folderName).path)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+                Text(library.displayPath)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
 
             Spacer()
@@ -147,6 +89,12 @@ struct SettingsView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+
+            Button("Change Folder") {
+                viewModel.changeLibraryDirectory(library)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
 
             Button {
                 viewModel.deleteLibrary(library)

@@ -54,7 +54,7 @@ final class RecordingSession: ObservableObject {
     @Published var currentTrackArtist: String?
     @Published var currentTrackAlbum: String?
     @Published var currentFileName: String?
-    @Published var currentLibraryFolder: String?
+    @Published var currentLibraryIdentifier: String?
     @Published var errorMessage: String?
 
     let captureEngine = AudioCaptureEngine()
@@ -62,8 +62,8 @@ final class RecordingSession: ObservableObject {
     private var infoObserverToken: NowPlayingMonitor.ObserverToken?
     private var trackChangeObserverToken: NowPlayingMonitor.ObserverToken?
     private var currentEncoder: AudioEncoder?
-    private var outputDirectory: URL?
-    private var outputBookmark: Data?
+    private var currentLibraryURL: URL?
+    private var currentLibraryAccessURL: URL?
     private var recordedStore: RecordedTracksStore?
     private var trackStartTime: Date?
     private var trackStartPlaybackPosition: TimeInterval?
@@ -81,7 +81,7 @@ final class RecordingSession: ObservableObject {
         let artist: String?
         let album: String?
         let sourceAppName: String?
-        let libraryFolder: String?
+        let libraryIdentifier: String?
         let fileName: String
         let filePath: String
         let duration: TimeInterval
@@ -95,14 +95,10 @@ final class RecordingSession: ObservableObject {
         self.onRecordingComplete = onRecordingComplete
     }
 
-    var hasOutputDirectory: Bool { outputDirectory != nil }
+    var hasLibraryDirectory: Bool { currentLibraryURL != nil }
 
     private var libraryDirectory: URL? {
-        guard let root = outputDirectory else { return nil }
-        if let folder = currentLibraryFolder, !folder.isEmpty {
-            return root.appendingPathComponent(folder, isDirectory: true)
-        }
-        return root
+        currentLibraryURL
     }
 
     private func albumDirectory(for album: String?) -> URL? {
@@ -111,49 +107,50 @@ final class RecordingSession: ObservableObject {
         return libraryDir.appendingPathComponent(folderName, isDirectory: true)
     }
 
-    func setOutputDirectory(_ url: URL) throws {
-        outputDirectory = url
-        let bookmark = try url.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        outputBookmark = bookmark
-        UserDefaults.standard.set(bookmark, forKey: "OutputFolderBookmark")
+    func setLibrary(identifier: String?, directoryURL: URL?) throws {
+        guard let directoryURL else {
+            stopAccessingCurrentLibraryURL()
+            currentLibraryIdentifier = nil
+            currentLibraryURL = nil
+            recordedStore = nil
+            return
+        }
+
+        guard directoryURL.startAccessingSecurityScopedResource() else {
+            throw NSError(
+                domain: "RecordingSession",
+                code: -3,
+                userInfo: [NSLocalizedDescriptionKey: "Cannot access the selected library folder"]
+            )
+        }
+
+        stopAccessingCurrentLibraryURL()
+        currentLibraryIdentifier = identifier
+        currentLibraryURL = directoryURL
+        currentLibraryAccessURL = directoryURL
         ensureRecordedStore()
     }
 
-    func setLibrary(folderName: String?) {
-        currentLibraryFolder = folderName
-        ensureRecordedStore()
-    }
-
-    func loadSavedOutputDirectory() -> URL? {
-        guard let data = UserDefaults.standard.data(forKey: "OutputFolderBookmark") else {
-            return nil
-        }
-        var isStale = false
-        if let url = try? URL(
-            resolvingBookmarkData: data,
-            options: .withSecurityScope,
-            bookmarkDataIsStale: &isStale
-        ) {
-            outputBookmark = data
-            outputDirectory = url
-            ensureRecordedStore()
-            return url
-        }
-        return nil
+    func clearLibrary() {
+        stopAccessingCurrentLibraryURL()
+        currentLibraryIdentifier = nil
+        currentLibraryURL = nil
+        recordedStore = nil
     }
 
     private func ensureRecordedStore() {
         guard let dir = libraryDirectory else { return }
-        guard let root = outputDirectory, root.startAccessingSecurityScopedResource() else { return }
-        defer { root.stopAccessingSecurityScopedResource() }
 
         guard ensureDirectoryExists(dir, label: "library") else { return }
 
         recordedStore = RecordedTracksStore(directoryURL: dir)
+    }
+
+    private func stopAccessingCurrentLibraryURL() {
+        if let currentLibraryAccessURL {
+            currentLibraryAccessURL.stopAccessingSecurityScopedResource()
+            self.currentLibraryAccessURL = nil
+        }
     }
 
     func setup() {
@@ -214,14 +211,9 @@ final class RecordingSession: ObservableObject {
     }
 
     func startRecording() async throws {
-        guard libraryDirectory != nil, let rootDir = outputDirectory else {
+        guard libraryDirectory != nil else {
             throw NSError(domain: "RecordingSession", code: -1,
-                           userInfo: [NSLocalizedDescriptionKey: "No output directory set"])
-        }
-
-        guard rootDir.startAccessingSecurityScopedResource() else {
-            throw NSError(domain: "RecordingSession", code: -2,
-                           userInfo: [NSLocalizedDescriptionKey: "Cannot access output directory"])
+                           userInfo: [NSLocalizedDescriptionKey: "No library directory set"])
         }
 
         ensureRecordedStore()
@@ -241,7 +233,6 @@ final class RecordingSession: ObservableObject {
                 NowPlayingMonitor.shared.removeObserver(token)
                 trackChangeObserverToken = nil
             }
-            rootDir.stopAccessingSecurityScopedResource()
             throw error
         }
 
@@ -262,10 +253,6 @@ final class RecordingSession: ObservableObject {
         await captureEngine.stopCapture()
 
         await finalizeCurrentTrack()
-
-        if let dir = outputDirectory {
-            dir.stopAccessingSecurityScopedResource()
-        }
 
         isRecording = false
         isWaitingForFreshTrack = true
@@ -398,7 +385,7 @@ final class RecordingSession: ObservableObject {
                 artist: finalArtist,
                 album: finalAlbum,
                 sourceAppName: previousTrackInfo?.bundleIdentifier ?? currentTrackInfo?.bundleIdentifier,
-                libraryFolder: currentLibraryFolder,
+                libraryIdentifier: currentLibraryIdentifier,
                 fileName: finalFileURL.lastPathComponent,
                 filePath: filePath,
                 duration: recordedDuration,

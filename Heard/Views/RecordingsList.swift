@@ -10,7 +10,7 @@ struct RecordingsList: View {
 
     private var recordings: [Recording] {
         if let filter = libraryFilter {
-            return allRecordings.filter { $0.libraryFolder == filter }
+            return allRecordings.filter { $0.libraryIdentifier == filter }
         }
         return allRecordings
     }
@@ -66,7 +66,12 @@ struct RecordingsList: View {
                     .width(ideal: 80)
 
                     TableColumn("Library") { recording in
-                        if let lib = recording.libraryFolder {
+                        if let lib = recording.libraryIdentifier,
+                           let library = viewModel.libraries.first(where: { $0.id.uuidString == lib }) {
+                            Text(library.name)
+                                .font(.callout)
+                                .foregroundStyle(.tertiary)
+                        } else if let lib = recording.libraryIdentifier {
                             Text(lib)
                                 .font(.callout)
                                 .foregroundStyle(.tertiary)
@@ -143,8 +148,8 @@ struct RecordingsList: View {
         Picker("Library", selection: $libraryFilter) {
             Text("All Libraries").tag(nil as String?)
             Divider()
-            ForEach(viewModel.libraries, id: \.folderName) { library in
-                Text(library.name).tag(library.folderName as String?)
+            ForEach(viewModel.libraries, id: \.id) { library in
+                Text(library.name).tag(library.id.uuidString as String?)
             }
         }
         .pickerStyle(.menu)
