@@ -5,64 +5,68 @@ struct HomeView: View {
     @ObservedObject var viewModel: RecordingViewModel
 
     var body: some View {
-        if let info = viewModel.displayInfo, info.title != nil || info.artist != nil {
-            nowPlayingCard(info)
-        } else {
-            emptyState
+        ScrollView {
+            VStack(spacing: 24) {
+                if let info = viewModel.displayInfo, info.title != nil || info.artist != nil {
+                    nowPlayingCard(info)
+                } else {
+                    emptyState
+                }
+
+                recentRecordingsSection
+            }
+            .padding(24)
         }
     }
 
     private func nowPlayingCard(_ info: NowPlayingInfo) -> some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                artworkSection
+        VStack(spacing: 24) {
+            artworkSection
 
-                VStack(spacing: 6) {
-                    Text(info.title ?? "Unknown Title")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
+            VStack(spacing: 6) {
+                Text(info.title ?? "Unknown Title")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
 
-                    HStack(spacing: 4) {
-                        if let artist = info.artist {
-                            Text(artist)
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                HStack(spacing: 4) {
+                    if let artist = info.artist {
+                        Text(artist)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
 
-                        if info.artist != nil, info.album != nil {
-                            Text("·")
-                                .foregroundStyle(.tertiary)
-                        }
+                    if info.artist != nil, info.album != nil {
+                        Text("·")
+                            .foregroundStyle(.tertiary)
+                    }
 
-                        if let album = info.album {
-                            Text(album)
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
+                    if let album = info.album {
+                        Text(album)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                 }
-
-                if let duration = info.duration, duration > 0 {
-                    progressSection(
-                        elapsed: viewModel.displayElapsed,
-                        duration: duration
-                    )
-                }
-
-                Divider()
-                    .frame(maxWidth: 200)
-
-                metaSection(info)
             }
-            .padding(40)
-            .frame(maxWidth: 480)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-            .padding(24)
+
+            if let duration = info.duration, duration > 0 {
+                progressSection(
+                    elapsed: viewModel.displayElapsed,
+                    duration: duration
+                )
+            }
+
+            Divider()
+                .frame(maxWidth: 200)
+
+            metaSection(info)
         }
+        .padding(40)
+        .frame(maxWidth: 480)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var artworkSection: some View {
@@ -154,6 +158,53 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var recentRecordingsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("最近录制")
+                .font(.headline)
+
+            if viewModel.recentRecordings.isEmpty {
+                Text("暂无最近录制的歌曲")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(viewModel.recentRecordings) { r in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(r.title ?? "Unknown Title")
+                            .font(.body)
+
+                        HStack {
+                            if let artist = r.artist {
+                                Text(artist)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Spacer()
+
+                            Text(formatDate(r.startedAt))
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .padding(.vertical, 8)
+
+                    Divider()
+                }
+            }
+        }
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: 680)
+    }
+
+    private func formatDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale.current
+        formatter.dateStyle = .short
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 
     private func appDisplayName(for bundleId: String) -> String {

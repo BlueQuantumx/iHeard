@@ -5,6 +5,17 @@ import Combine
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
+    struct RecentRecording: Identifiable, Equatable {
+        let id: UUID
+        let title: String?
+        let artist: String?
+        let album: String?
+        let fileName: String
+        let startedAt: Date
+    }
+
+    @Published var recentRecordings: [RecentRecording] = []
+
     @Published var isRecording = false
     @Published var currentTitle: String?
     @Published var currentArtist: String?
@@ -195,27 +206,43 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func saveRecording(_ info: RecordingSession.RecordingCompletedInfo) {
-        guard let context = modelContext else { return }
+        // Persist if we have a model context, otherwise just keep recent entry in memory.
+        if let context = modelContext {
+            let recording = Recording(
+                title: info.title,
+                artist: info.artist,
+                album: info.album,
+                sourceAppName: info.sourceAppName,
+                libraryFolder: info.libraryFolder,
+                fileName: info.fileName,
+                filePath: info.filePath,
+                duration: info.duration,
+                fileSize: info.fileSize,
+                sampleRate: info.sampleRate,
+                channels: info.channels,
+                bitDepth: 16,
+                startedAt: info.startedAt,
+                isComplete: true
+            )
 
-        let recording = Recording(
+            context.insert(recording)
+            try? context.save()
+        }
+
+        // Always update in-memory recent recordings list
+        let recent = RecentRecording(
+            id: UUID(),
             title: info.title,
             artist: info.artist,
             album: info.album,
-            sourceAppName: info.sourceAppName,
-            libraryFolder: info.libraryFolder,
             fileName: info.fileName,
-            filePath: info.filePath,
-            duration: info.duration,
-            fileSize: info.fileSize,
-            sampleRate: info.sampleRate,
-            channels: info.channels,
-            bitDepth: 16,
-            startedAt: info.startedAt,
-            isComplete: true
+            startedAt: info.startedAt
         )
 
-        context.insert(recording)
-        try? context.save()
+        recentRecordings.insert(recent, at: 0)
+        if recentRecordings.count > 10 {
+            recentRecordings.removeLast()
+        }
     }
 
     private func showError(message: String) {
