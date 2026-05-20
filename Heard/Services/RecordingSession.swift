@@ -345,11 +345,6 @@ final class RecordingSession: ObservableObject {
     private func finalizeCurrentTrack() async {
         guard let encoder = currentEncoder else { return }
 
-        encoder.setMetadata(makeMetadataItems(
-            title: previousTrackInfo?.title ?? currentTrackInfo?.title,
-            artist: previousTrackInfo?.artist ?? currentTrackInfo?.artist,
-            album: previousTrackInfo?.album ?? currentTrackInfo?.album
-        ))
         try? await encoder.close()
 
         let recordedDuration: TimeInterval
