@@ -9,6 +9,7 @@ final class AudioEncoder {
     let fileURL: URL
     private var assetWriter: AVAssetWriter?
     private var audioInput: AVAssetWriterInput?
+    private var metadataItems: [AVMetadataItem] = []
     private var isOpen = false
     private var sessionStarted = false
     private(set) var totalFramesWritten: Int64 = 0
@@ -36,6 +37,9 @@ final class AudioEncoder {
         }
 
         writer.add(input)
+        if !metadataItems.isEmpty {
+            writer.metadata = metadataItems
+        }
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
 
@@ -45,6 +49,11 @@ final class AudioEncoder {
         sessionStarted = false
         totalFramesWritten = 0
         logger.info("Encoder opened (AVAssetWriter): \(self.fileURL.lastPathComponent)")
+    }
+
+    func setMetadata(_ items: [AVMetadataItem]) {
+        metadataItems = items
+        assetWriter?.metadata = items
     }
 
     func write(_ sampleBuffer: CMSampleBuffer) throws {

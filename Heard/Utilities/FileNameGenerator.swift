@@ -7,8 +7,8 @@ enum FileNameGenerator {
         album: String?,
         defaultPrefix: String = "Recording"
     ) -> String {
-        let sanitizedTitle = sanitize(title)
-        let sanitizedArtist = sanitize(artist)
+        let sanitizedTitle = sanitizePathComponent(title)
+        let sanitizedArtist = sanitizePathComponent(artist)
 
         if let title = sanitizedTitle, !title.isEmpty {
             if let artist = sanitizedArtist, !artist.isEmpty {
@@ -23,12 +23,19 @@ enum FileNameGenerator {
         return "\(defaultPrefix) \(timestamp).m4a"
     }
 
-    private static func sanitize(_ string: String?) -> String? {
+    static func sanitizePathComponent(_ string: String?) -> String? {
         guard let string else { return nil }
         let invalidChars = CharacterSet(charactersIn: "/\\?%*:|\"<>")
         let components = string.components(separatedBy: invalidChars)
         let cleaned = components.joined(separator: "_")
         let trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func sanitizedFolderName(_ name: String?, fallback: String) -> String {
+        if let sanitized = sanitizePathComponent(name) {
+            return sanitized
+        }
+        return sanitizePathComponent(fallback) ?? fallback
     }
 }

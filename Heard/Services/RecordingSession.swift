@@ -2,6 +2,7 @@ import Foundation
 import OSLog
 import Combine
 import CoreMedia
+import AVFoundation
 
 enum TrackRetentionPolicy {
     static let freshTrackThreshold: TimeInterval = 3
@@ -71,6 +72,7 @@ final class RecordingSession: ObservableObject {
     private var expectedTrackDuration: TimeInterval?
     private var isWaitingForFreshTrack = true
     private var isTrackPaused = false
+    private let unknownAlbumFolderName = "Unknown Album"
 
     private let onRecordingComplete: (RecordingCompletedInfo) -> Void
 
@@ -95,12 +97,18 @@ final class RecordingSession: ObservableObject {
 
     var hasOutputDirectory: Bool { outputDirectory != nil }
 
-    private var recordingDirectory: URL? {
+    private var libraryDirectory: URL? {
         guard let root = outputDirectory else { return nil }
         if let folder = currentLibraryFolder, !folder.isEmpty {
             return root.appendingPathComponent(folder, isDirectory: true)
         }
         return root
+    }
+
+    private func albumDirectory(for album: String?) -> URL? {
+        guard let libraryDir = libraryDirectory else { return nil }
+        let folderName = FileNameGenerator.sanitizedFolderName(album, fallback: unknownAlbumFolderName)
+        return libraryDir.appendingPathComponent(folderName, isDirectory: true)
     }
 
     func setOutputDirectory(_ url: URL) throws {
@@ -139,14 +147,11 @@ final class RecordingSession: ObservableObject {
     }
 
     private func ensureRecordedStore() {
-        guard let dir = recordingDirectory else { return }
+        guard let dir = libraryDirectory else { return }
         guard let root = outputDirectory, root.startAccessingSecurityScopedResource() else { return }
         defer { root.stopAccessingSecurityScopedResource() }
 
-        let fileManager = FileManager.default
-        if !fileManager.fileExists(atPath: dir.path) {
-            try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
+        guard ensureDirectoryExists(dir, label: "library") else { return }
 
         recordedStore = RecordedTracksStore(directoryURL: dir)
     }
@@ -209,7 +214,7 @@ final class RecordingSession: ObservableObject {
     }
 
     func startRecording() async throws {
-        guard recordingDirectory != nil, let rootDir = outputDirectory else {
+        guard libraryDirectory != nil, let rootDir = outputDirectory else {
             throw NSError(domain: "RecordingSession", code: -1,
                            userInfo: [NSLocalizedDescriptionKey: "No output directory set"])
         }
@@ -290,7 +295,8 @@ final class RecordingSession: ObservableObject {
     private func tryStartNewTrack(_ info: NowPlayingInfo) {
         let startPlaybackPosition = info.estimatedElapsedTime()
         logger.info("tryStartNewTrack: title=\(info.title ?? "nil") elapsedNow=\(startPlaybackPosition.map{String($0)} ?? "nil") waiting=\(self.isWaitingForFreshTrack)")
-        guard let recDir = recordingDirectory else { return }
+        guard let recDir = albumDirectory(for: info.album) else { return }
+        guard ensureDirectoryExists(recDir, label: "album") else { return }
 
         if recordedStore?.isRecorded(
             identifier: info.contentItemIdentifier,
@@ -319,6 +325,11 @@ final class RecordingSession: ObservableObject {
         let finalURL = uniqueFileURL(for: fileURL)
 
         let encoder = AudioEncoder(fileURL: finalURL)
+        encoder.setMetadata(makeMetadataItems(
+            title: info.title,
+            artist: info.artist,
+            album: info.album
+        ))
         do {
             try encoder.open(sampleRate: 44100, channels: 2)
             currentEncoder = encoder
@@ -334,6 +345,11 @@ final class RecordingSession: ObservableObject {
     private func finalizeCurrentTrack() async {
         guard let encoder = currentEncoder else { return }
 
+        encoder.setMetadata(makeMetadataItems(
+            title: previousTrackInfo?.title ?? currentTrackInfo?.title,
+            artist: previousTrackInfo?.artist ?? currentTrackInfo?.artist,
+            album: previousTrackInfo?.album ?? currentTrackInfo?.album
+        ))
         try? await encoder.close()
 
         let recordedDuration: TimeInterval
@@ -343,8 +359,10 @@ final class RecordingSession: ObservableObject {
             recordedDuration = 0
         }
 
-        let filePath = encoder.fileURL.path
-        let fileURL = encoder.fileURL
+        let finalTitle = previousTrackInfo?.title ?? currentTrackInfo?.title
+        let finalArtist = previousTrackInfo?.artist ?? currentTrackInfo?.artist
+        let finalAlbum = previousTrackInfo?.album ?? currentTrackInfo?.album
+        let originalFileURL = encoder.fileURL
 
         let endedNaturally: Bool
         let finalPlaybackPosition = playbackPositionAtFinalization()
@@ -357,20 +375,36 @@ final class RecordingSession: ObservableObject {
         )
         endedNaturally = decision.endedNaturally
         let shouldSave = decision.shouldSave
-        let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
         let finalPlaybackLog = finalPlaybackPosition.map { String(format: "%.1f", $0) } ?? "nil"
         let startPlaybackLog = trackStartPlaybackPosition.map { String(format: "%.1f", $0) } ?? "nil"
         let expectedDurationLog = expectedTrackDuration.map { String(format: "%.1f", $0) } ?? "nil"
-        logger.info("finalize: file=\(fileURL.lastPathComponent) size=\(fileSize) recorded=\(String(format: "%.1f", recordedDuration))s start=\(startPlaybackLog)s final=\(finalPlaybackLog)s expected=\(expectedDurationLog)s shouldSave=\(shouldSave) paused=\(self.isTrackPaused) ended=\(endedNaturally)")
+        var finalFileURL = originalFileURL
+
+        if shouldSave, let albumDir = albumDirectory(for: finalAlbum), ensureDirectoryExists(albumDir, label: "album") {
+            let desiredURL = albumDir.appendingPathComponent(originalFileURL.lastPathComponent)
+            if desiredURL.path != originalFileURL.path {
+                let uniqueURL = uniqueFileURL(for: desiredURL)
+                do {
+                    try FileManager.default.moveItem(at: originalFileURL, to: uniqueURL)
+                    finalFileURL = uniqueURL
+                } catch {
+                    logger.error("Failed to move file to album folder: \(error.localizedDescription)")
+                }
+            }
+        }
+
+        let filePath = finalFileURL.path
+        let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
+        logger.info("finalize: file=\(finalFileURL.lastPathComponent) size=\(fileSize) recorded=\(String(format: "%.1f", recordedDuration))s start=\(startPlaybackLog)s final=\(finalPlaybackLog)s expected=\(expectedDurationLog)s shouldSave=\(shouldSave) paused=\(self.isTrackPaused) ended=\(endedNaturally)")
 
         if shouldSave {
             let info = RecordingCompletedInfo(
-                title: previousTrackInfo?.title ?? currentTrackInfo?.title,
-                artist: previousTrackInfo?.artist ?? currentTrackInfo?.artist,
-                album: previousTrackInfo?.album ?? currentTrackInfo?.album,
+                title: finalTitle,
+                artist: finalArtist,
+                album: finalAlbum,
                 sourceAppName: previousTrackInfo?.bundleIdentifier ?? currentTrackInfo?.bundleIdentifier,
                 libraryFolder: currentLibraryFolder,
-                fileName: fileURL.lastPathComponent,
+                fileName: finalFileURL.lastPathComponent,
                 filePath: filePath,
                 duration: recordedDuration,
                 fileSize: fileSize,
@@ -382,13 +416,13 @@ final class RecordingSession: ObservableObject {
             onRecordingComplete(info)
             recordedStore?.markRecorded(
                 identifier: previousTrackInfo?.contentItemIdentifier ?? currentTrackInfo?.contentItemIdentifier,
-                title: previousTrackInfo?.title ?? currentTrackInfo?.title,
-                artist: previousTrackInfo?.artist ?? currentTrackInfo?.artist,
-                album: previousTrackInfo?.album ?? currentTrackInfo?.album
+                title: finalTitle,
+                artist: finalArtist,
+                album: finalAlbum
             )
-            logger.info("Saved: \(fileURL.lastPathComponent) (\(String(format: "%.1f", recordedDuration))s)")
+            logger.info("Saved: \(finalFileURL.lastPathComponent) (\(String(format: "%.1f", recordedDuration))s)")
         } else {
-            try? FileManager.default.removeItem(atPath: filePath)
+            try? FileManager.default.removeItem(atPath: originalFileURL.path)
 
             var reasons: [String] = []
             if isTrackPaused { reasons.append("paused") }
@@ -397,7 +431,7 @@ final class RecordingSession: ObservableObject {
                     "not-ended(recorded=\(String(format: "%.1f", recordedDuration))s,start=\(startPlaybackLog)s,final=\(finalPlaybackLog)s,expected=\(expectedDurationLog)s)"
                 )
             }
-            logger.info("Discarded: \(fileURL.lastPathComponent) reasons: \(reasons.joined(separator: ", "))")
+            logger.info("Discarded: \(originalFileURL.lastPathComponent) reasons: \(reasons.joined(separator: ", "))")
         }
 
         currentEncoder = nil
@@ -447,5 +481,38 @@ final class RecordingSession: ObservableObject {
         }
 
         return currentTrackInfo?.estimatedElapsedTime()
+    }
+
+    private func ensureDirectoryExists(_ url: URL, label: String) -> Bool {
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: url.path) {
+            return true
+        }
+        do {
+            try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+            return true
+        } catch {
+            logger.error("Failed to create \(label) directory: \(error.localizedDescription)")
+            errorMessage = "Failed to create \(label) folder"
+            return false
+        }
+    }
+
+    private func makeMetadataItems(title: String?, artist: String?, album: String?) -> [AVMetadataItem] {
+        var items: [AVMetadataItem] = []
+
+        func add(_ identifier: AVMetadataIdentifier, value: String?) {
+            guard let value, !value.isEmpty else { return }
+            let item = AVMutableMetadataItem()
+            item.identifier = identifier
+            item.value = value as NSString
+            items.append(item)
+        }
+
+        add(.commonIdentifierTitle, value: title)
+        add(.commonIdentifierArtist, value: artist)
+        add(.commonIdentifierAlbumName, value: album)
+
+        return items
     }
 }
