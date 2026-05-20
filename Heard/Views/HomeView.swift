@@ -3,6 +3,10 @@ import AppKit
 
 struct HomeView: View {
     @ObservedObject var viewModel: RecordingViewModel
+    @State private var editingRecording: RecordingViewModel.RecentRecording?
+    @State private var editingTitle: String = ""
+    @State private var editingArtist: String = ""
+    @State private var editingAlbum: String = ""
 
     var body: some View {
         ScrollView {
@@ -170,25 +174,34 @@ struct HomeView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(viewModel.recentRecordings) { r in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(r.title ?? "Unknown Title")
-                            .font(.body)
+                    Button {
+                        editingRecording = r
+                        editingTitle = r.title ?? ""
+                        editingArtist = r.artist ?? ""
+                        editingAlbum = r.album ?? ""
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(r.title ?? "Unknown Title")
+                                .font(.body)
 
-                        HStack {
-                            if let artist = r.artist {
-                                Text(artist)
+                            HStack {
+                                if let artist = r.artist {
+                                    Text(artist)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Spacer()
+
+                                Text(formatDate(r.startedAt))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.tertiary)
                             }
-
-                            Spacer()
-
-                            Text(formatDate(r.startedAt))
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
                         }
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.vertical, 8)
+                    .buttonStyle(.plain)
 
                     Divider()
                 }
@@ -197,6 +210,36 @@ struct HomeView: View {
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .frame(maxWidth: 680)
+        .sheet(item: $editingRecording) { rec in
+            VStack(spacing: 12) {
+                Text("编辑元数据")
+                    .font(.headline)
+
+                TextField("标题", text: $editingTitle)
+                TextField("艺术家", text: $editingArtist)
+                TextField("专辑", text: $editingAlbum)
+
+                HStack {
+                    Button("取消") {
+                        editingRecording = nil
+                    }
+                    Spacer()
+                    Button("保存") {
+                        viewModel.updateRecentRecording(
+                            id: rec.id,
+                            title: editingTitle.isEmpty ? nil : editingTitle,
+                            artist: editingArtist.isEmpty ? nil : editingArtist,
+                            album: editingAlbum.isEmpty ? nil : editingAlbum
+                        )
+                        editingRecording = nil
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+                .padding(.top, 8)
+            }
+            .padding(20)
+            .frame(minWidth: 360)
+        }
     }
 
     private func formatDate(_ date: Date) -> String {

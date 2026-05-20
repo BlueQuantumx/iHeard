@@ -7,6 +7,7 @@ import Combine
 final class RecordingViewModel: ObservableObject {
     struct RecentRecording: Identifiable, Equatable {
         let id: UUID
+        let persistentID: UUID?
         let title: String?
         let artist: String?
         let album: String?
@@ -227,21 +228,62 @@ final class RecordingViewModel: ObservableObject {
 
             context.insert(recording)
             try? context.save()
+
+            // Use persisted recording's id for the recent item
+            let recent = RecentRecording(
+                id: recording.id,
+                persistentID: recording.id,
+                title: info.title,
+                artist: info.artist,
+                album: info.album,
+                fileName: info.fileName,
+                startedAt: info.startedAt
+            )
+
+            recentRecordings.insert(recent, at: 0)
+        } else {
+            let recent = RecentRecording(
+                id: UUID(),
+                persistentID: nil,
+                title: info.title,
+                artist: info.artist,
+                album: info.album,
+                fileName: info.fileName,
+                startedAt: info.startedAt
+            )
+
+            recentRecordings.insert(recent, at: 0)
         }
 
-        // Always update in-memory recent recordings list
-        let recent = RecentRecording(
-            id: UUID(),
-            title: info.title,
-            artist: info.artist,
-            album: info.album,
-            fileName: info.fileName,
-            startedAt: info.startedAt
-        )
-
-        recentRecordings.insert(recent, at: 0)
         if recentRecordings.count > 10 {
             recentRecordings.removeLast()
+        }
+    }
+
+    func updateRecentRecording(id: UUID, title: String?, artist: String?, album: String?) {
+        guard let index = recentRecordings.firstIndex(where: { $0.id == id }) else { return }
+
+        let item = recentRecordings[index]
+        let updated = RecentRecording(
+            id: item.id,
+            persistentID: item.persistentID,
+            title: title,
+            artist: artist,
+            album: album,
+            fileName: item.fileName,
+            startedAt: item.startedAt
+        )
+
+        recentRecordings[index] = updated
+
+        if let context = modelContext, let persistent = item.persistentID {
+            let descriptor = FetchDescriptor<Recording>()
+            if let rec = (try? context.fetch(descriptor))?.first(where: { $0.id == persistent }) {
+                rec.title = title
+                rec.artist = artist
+                rec.album = album
+                try? context.save()
+            }
         }
     }
 
