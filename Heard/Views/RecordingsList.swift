@@ -9,10 +9,11 @@ struct RecordingsList: View {
     @State private var libraryFilter: String?
 
     private var recordings: [Recording] {
+        let confirmed = allRecordings.filter { $0.isComplete }
         if let filter = libraryFilter {
-            return allRecordings.filter { $0.libraryIdentifier == filter }
+            return confirmed.filter { $0.libraryIdentifier == filter }
         }
-        return allRecordings
+        return confirmed
     }
 
     var body: some View {
@@ -96,12 +97,16 @@ struct RecordingsList: View {
                 .tableStyle(.inset)
                 .alternatingRowBackgrounds()
                 .contextMenu(forSelectionType: Recording.ID.self) { _ in
-                    Button("Reveal in Finder") {
+                    Button {
                         revealSelectedInFinder()
+                    } label: {
+                        Label("在 Finder 中显示", systemImage: "arrow.right.circle")
                     }
                     Divider()
-                    Button("Delete", role: .destructive) {
+                    Button(role: .destructive) {
                         deleteSelected()
+                    } label: {
+                        Label("删除", systemImage: "trash")
                     }
                 }
                 .onDeleteCommand {
@@ -126,7 +131,7 @@ struct RecordingsList: View {
             libraryFilterPicker
 
             HStack(spacing: 12) {
-                Text("\(recordings.count) \(recordings.count == 1 ? "file" : "files")")
+                Text("\(recordings.count) \(recordings.count == 1 ? "首" : "首")")
                     .font(.callout)
                     .foregroundStyle(.secondary)
 

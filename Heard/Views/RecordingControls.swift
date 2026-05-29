@@ -14,13 +14,13 @@ struct RecordingControls: View {
                 readyBar
             }
         }
+        .padding(.horizontal, 4)
         .animation(.easeInOut(duration: 0.25), value: viewModel.isSetupComplete)
         .animation(.easeInOut(duration: 0.25), value: viewModel.isRecording)
     }
 
     private var setupButton: some View {
         Button {
-            // Create a new default library if none exist
             viewModel.createLibrary(name: "Library")
         } label: {
             Label("Create Library…", systemImage: "folder.badge.plus")
@@ -30,38 +30,27 @@ struct RecordingControls: View {
     }
 
     private var readyBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             libraryPicker
-                .frame(width: 140)
+                .frame(width: 150)
 
             Button {
                 viewModel.startRecording()
             } label: {
-                Label("Start Recording", systemImage: "record.circle.fill")
+                Label("Start Recording", systemImage: "record.circle")
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
-            .tint(.red)
-
-            if let lib = viewModel.currentLibrary {
-                Label(
-                    lib.name,
-                    systemImage: "folder.fill"
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
         }
     }
 
     private var recordingBar: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(.red)
-                .frame(width: 8, height: 8)
-                .opacity(indicatorVisible ? 1 : 0.2)
-                .animation(.easeInOut(duration: 0.6).repeatForever(), value: indicatorVisible)
+        HStack(spacing: 12) {
+            Image(systemName: "record.circle.fill")
+                .foregroundStyle(.red)
+                .font(.title3)
+                .opacity(indicatorVisible ? 1 : 0.3)
+                .animation(.easeInOut(duration: 0.7).repeatForever(), value: indicatorVisible)
 
             Text(formatDuration(viewModel.elapsedTime))
                 .font(.system(.body, design: .monospaced))
@@ -80,10 +69,12 @@ struct RecordingControls: View {
                 Text(lib.name)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
             }
+
+            Spacer()
 
             Button(role: .destructive) {
                 viewModel.stopRecording()
@@ -93,7 +84,7 @@ struct RecordingControls: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         }
-        .onAppear { indicatorVisible = false }
+        .onAppear { indicatorVisible = true }
     }
 
     private var libraryPicker: some View {

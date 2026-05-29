@@ -75,4 +75,30 @@ struct HeardTests {
         #expect(decision.shouldSave)
     }
 
+    @Test func retentionIgnoresPauseWhenNearExpectedEnd() {
+        let decision = TrackRetentionPolicy.evaluate(
+            expectedDuration: 180,
+            recordedDuration: 178,
+            startPlaybackPosition: 0,
+            finalPlaybackPosition: 179.5,
+            wasPaused: true
+        )
+
+        #expect(decision.endedNaturally)
+        #expect(decision.shouldSave)
+    }
+
+    @Test func retentionStillDiscardsWhenPausedFarFromEnd() {
+        let decision = TrackRetentionPolicy.evaluate(
+            expectedDuration: 180,
+            recordedDuration: 100,
+            startPlaybackPosition: 0,
+            finalPlaybackPosition: 100,
+            wasPaused: true
+        )
+
+        #expect(!decision.endedNaturally)
+        #expect(!decision.shouldSave)
+    }
+
 }

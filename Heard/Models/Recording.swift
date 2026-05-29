@@ -19,6 +19,7 @@ final class Recording {
     var startedAt: Date
     var completedAt: Date
     var isComplete: Bool
+    var passedRetention: Bool
 
     init(
         title: String? = nil,
@@ -34,7 +35,8 @@ final class Recording {
         channels: Int = 2,
         bitDepth: Int = 16,
         startedAt: Date = Date(),
-        isComplete: Bool = false
+        isComplete: Bool = false,
+        passedRetention: Bool = false
     ) {
         self.id = UUID()
         self.title = title
@@ -52,5 +54,6 @@ final class Recording {
         self.startedAt = startedAt
         self.completedAt = startedAt
         self.isComplete = isComplete
+        self.passedRetention = passedRetention
     }
 }

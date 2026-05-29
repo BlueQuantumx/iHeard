@@ -2,9 +2,11 @@ import SwiftUI
 import SwiftData
 import AppKit
 import Combine
+import OSLog
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
+    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "ViewModel")
     struct RecentRecording: Identifiable, Equatable {
         let id: UUID
         let persistentID: UUID?
@@ -13,6 +15,8 @@ final class RecordingViewModel: ObservableObject {
         let album: String?
         let fileName: String
         let startedAt: Date
+        let isConfirmed: Bool
+        let passedRetention: Bool
     }
 
     @Published var recentRecordings: [RecentRecording] = []
@@ -48,6 +52,7 @@ final class RecordingViewModel: ObservableObject {
     func setup(with modelContext: ModelContext) {
         self.modelContext = modelContext
         loadLibraries()
+        syncPendingRecordings()
 
         if currentLibrary != nil {
             isSetupComplete = true
@@ -147,6 +152,76 @@ final class RecordingViewModel: ObservableObject {
         }
     }
 
+    private func syncPendingRecordings() {
+        guard let context = modelContext else { return }
+        let fileManager = FileManager.default
+
+        let descriptor = FetchDescriptor<Recording>(
+            predicate: #Predicate { !$0.isComplete },
+            sortBy: [SortDescriptor(\.startedAt, order: .reverse)]
+        )
+        let currentPending = (try? context.fetch(descriptor)) ?? []
+
+        var validatedRecords: [Recording] = []
+
+        for record in currentPending {
+            if !record.filePath.isEmpty, fileManager.fileExists(atPath: record.filePath) {
+                validatedRecords.append(record)
+            } else {
+                context.delete(record)
+                logger.info("syncPending: removed stale memory-only record: \(record.fileName)")
+            }
+        }
+
+        for library in libraries {
+            guard let libraryDir = library.resolvedDirectoryURL() else { continue }
+            let pendingDir = libraryDir.appendingPathComponent("Pending", isDirectory: true)
+            guard let fileURLs = try? fileManager.contentsOfDirectory(
+                at: pendingDir,
+                includingPropertiesForKeys: [.fileSizeKey],
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+
+            for fileURL in fileURLs where fileURL.pathExtension == "m4a" {
+                let path = fileURL.path
+                if validatedRecords.contains(where: { $0.filePath == path }) { continue }
+
+                let resourceValues = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .creationDateKey])
+                let recording = Recording(
+                    title: fileURL.deletingPathExtension().lastPathComponent,
+                    libraryIdentifier: library.id.uuidString,
+                    fileName: fileURL.lastPathComponent,
+                    filePath: path,
+                    duration: 0,
+                    fileSize: Int64(resourceValues?.fileSize ?? 0),
+                    startedAt: resourceValues?.creationDate ?? Date(),
+                    isComplete: false,
+                    passedRetention: false
+                )
+
+                context.insert(recording)
+                validatedRecords.append(recording)
+                logger.info("syncPending: created record for orphan file: \(fileURL.lastPathComponent)")
+            }
+        }
+
+        try? context.save()
+
+        recentRecordings = validatedRecords.map { recording in
+            RecentRecording(
+                id: recording.id,
+                persistentID: recording.id,
+                title: recording.title,
+                artist: recording.artist,
+                album: recording.album,
+                fileName: recording.fileName,
+                startedAt: recording.startedAt,
+                isConfirmed: false,
+                passedRetention: recording.passedRetention
+            )
+        }
+    }
+
     func startRecording() {
         guard currentLibrary != nil, session.hasLibraryDirectory else {
             showError(message: "Please select a library first")
@@ -212,7 +287,6 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func saveRecording(_ info: RecordingSession.RecordingCompletedInfo) {
-        // Persist if we have a model context, otherwise just keep recent entry in memory.
         if let context = modelContext {
             let recording = Recording(
                 title: info.title,
@@ -228,13 +302,13 @@ final class RecordingViewModel: ObservableObject {
                 channels: info.channels,
                 bitDepth: 16,
                 startedAt: info.startedAt,
-                isComplete: true
+                isComplete: false,
+                passedRetention: info.passedRetention
             )
 
             context.insert(recording)
             try? context.save()
 
-            // Use persisted recording's id for the recent item
             let recent = RecentRecording(
                 id: recording.id,
                 persistentID: recording.id,
@@ -242,7 +316,9 @@ final class RecordingViewModel: ObservableObject {
                 artist: info.artist,
                 album: info.album,
                 fileName: info.fileName,
-                startedAt: info.startedAt
+                startedAt: info.startedAt,
+                isConfirmed: false,
+                passedRetention: info.passedRetention
             )
 
             recentRecordings.insert(recent, at: 0)
@@ -254,15 +330,69 @@ final class RecordingViewModel: ObservableObject {
                 artist: info.artist,
                 album: info.album,
                 fileName: info.fileName,
-                startedAt: info.startedAt
+                startedAt: info.startedAt,
+                isConfirmed: false,
+                passedRetention: info.passedRetention
             )
 
             recentRecordings.insert(recent, at: 0)
         }
+    }
 
-        if recentRecordings.count > 10 {
-            recentRecordings.removeLast()
+    func confirmRecording(id: UUID) {
+        guard let index = recentRecordings.firstIndex(where: { $0.id == id }) else { return }
+        let item = recentRecordings[index]
+        guard !item.isConfirmed, let persistentID = item.persistentID else { return }
+        guard let context = modelContext else { return }
+
+        let descriptor = FetchDescriptor<Recording>()
+        guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.id == persistentID }) else { return }
+
+        guard let newPath = session.confirmTrack(
+            sourcePath: recording.filePath,
+            fileName: recording.fileName,
+            album: recording.album
+        ) else {
+            showError(message: "无法将录音移动到专辑目录")
+            return
         }
+
+        recording.filePath = newPath
+        recording.isComplete = true
+        try? context.save()
+
+        let updated = RecentRecording(
+            id: item.id,
+            persistentID: item.persistentID,
+            title: item.title,
+            artist: item.artist,
+            album: item.album,
+            fileName: item.fileName,
+            startedAt: item.startedAt,
+            isConfirmed: true,
+            passedRetention: item.passedRetention
+        )
+        recentRecordings[index] = updated
+    }
+
+    func discardRecording(id: UUID) {
+        guard let index = recentRecordings.firstIndex(where: { $0.id == id }) else { return }
+        let item = recentRecordings[index]
+        guard !item.isConfirmed, let persistentID = item.persistentID else {
+            recentRecordings.remove(at: index)
+            return
+        }
+        guard let context = modelContext else { return }
+
+        let descriptor = FetchDescriptor<Recording>()
+        if let recording = (try? context.fetch(descriptor))?.first(where: { $0.id == persistentID }) {
+            let fileURL = URL(fileURLWithPath: recording.filePath)
+            try? FileManager.default.removeItem(at: fileURL)
+            context.delete(recording)
+            try? context.save()
+        }
+
+        recentRecordings.remove(at: index)
     }
 
     private func chooseLibraryDirectory(defaultName: String) -> URL? {
@@ -292,7 +422,9 @@ final class RecordingViewModel: ObservableObject {
             artist: artist,
             album: album,
             fileName: item.fileName,
-            startedAt: item.startedAt
+            startedAt: item.startedAt,
+            isConfirmed: item.isConfirmed,
+            passedRetention: item.passedRetention
         )
 
         recentRecordings[index] = updated

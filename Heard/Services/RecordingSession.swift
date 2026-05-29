@@ -22,19 +22,21 @@ enum TrackRetentionPolicy {
         wasPaused: Bool
     ) -> TrackRetentionDecision {
         let endedNaturally: Bool
+        let nearExpectedEnd: Bool
 
         if let expectedDuration, expectedDuration > 0 {
             let normalizedStart = min(max(startPlaybackPosition ?? 0, 0), expectedDuration)
             let expectedRemainingDuration = max(0, expectedDuration - normalizedStart)
             let recordedCoveredRemaining = recordedDuration >= max(0, expectedRemainingDuration - naturalEndTolerance)
-            let finalPositionReachedEnd = (finalPlaybackPosition ?? 0) >= max(0, expectedDuration - naturalEndTolerance)
-            endedNaturally = recordedCoveredRemaining || finalPositionReachedEnd
+            nearExpectedEnd = (finalPlaybackPosition ?? 0) >= max(0, expectedDuration - naturalEndTolerance)
+            endedNaturally = recordedCoveredRemaining || nearExpectedEnd
         } else {
+            nearExpectedEnd = false
             endedNaturally = recordedDuration >= minimumSavedDurationWithoutMetadata
         }
 
         return TrackRetentionDecision(
-            shouldSave: !wasPaused && endedNaturally,
+            shouldSave: (!wasPaused || nearExpectedEnd) && endedNaturally,
             endedNaturally: endedNaturally
         )
     }
@@ -89,6 +91,7 @@ final class RecordingSession: ObservableObject {
         let sampleRate: Double
         let channels: Int
         let startedAt: Date
+        let passedRetention: Bool
     }
 
     init(onRecordingComplete: @escaping (RecordingCompletedInfo) -> Void) {
@@ -129,6 +132,35 @@ final class RecordingSession: ObservableObject {
         currentLibraryURL = directoryURL
         currentLibraryAccessURL = directoryURL
         ensureRecordedStore()
+    }
+
+    private func pendingDirectory() -> URL? {
+        guard let libraryDir = libraryDirectory else { return nil }
+        return libraryDir.appendingPathComponent("Pending", isDirectory: true)
+    }
+
+    func confirmTrack(sourcePath: String, fileName: String, album: String?) -> String? {
+        guard let pendingDir = pendingDirectory() else { return nil }
+        guard let albumDir = albumDirectory(for: album) else { return nil }
+        guard ensureDirectoryExists(albumDir, label: "album") else { return nil }
+
+        let sourceURL = URL(fileURLWithPath: sourcePath)
+        let desiredURL = albumDir.appendingPathComponent(fileName)
+
+        guard sourceURL.path.hasPrefix(pendingDir.path) else {
+            logger.warning("confirmTrack: source not in pending directory")
+            return sourcePath
+        }
+
+        let uniqueURL = uniqueFileURL(for: desiredURL)
+        do {
+            try FileManager.default.moveItem(at: sourceURL, to: uniqueURL)
+            logger.info("Confirmed: moved to \(uniqueURL.path)")
+            return uniqueURL.path
+        } catch {
+            logger.error("Failed to move confirmed track: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     func clearLibrary() {
@@ -282,8 +314,6 @@ final class RecordingSession: ObservableObject {
     private func tryStartNewTrack(_ info: NowPlayingInfo) {
         let startPlaybackPosition = info.estimatedElapsedTime()
         logger.info("tryStartNewTrack: title=\(info.title ?? "nil") elapsedNow=\(startPlaybackPosition.map{String($0)} ?? "nil") waiting=\(self.isWaitingForFreshTrack)")
-        guard let recDir = albumDirectory(for: info.album) else { return }
-        guard ensureDirectoryExists(recDir, label: "album") else { return }
 
         if recordedStore?.isRecorded(
             identifier: info.contentItemIdentifier,
@@ -308,31 +338,26 @@ final class RecordingSession: ObservableObject {
             album: info.album
         )
 
-        let fileURL = recDir.appendingPathComponent(fileName)
-        let finalURL = uniqueFileURL(for: fileURL)
-
-        let encoder = AudioEncoder(fileURL: finalURL)
+        let encoder = AudioEncoder(useMemoryBuffer: true)
         encoder.setMetadata(makeMetadataItems(
             title: info.title,
             artist: info.artist,
             album: info.album
         ))
         do {
-            try encoder.open(sampleRate: 44100, channels: 2)
+            try encoder.open()
             currentEncoder = encoder
-            currentFileName = finalURL.lastPathComponent
+            currentFileName = fileName
             trackStartTime = Date()
-            logger.info("Fresh track: \(finalURL.lastPathComponent)")
+            logger.info("Fresh track (memory): \(fileName)")
         } catch {
-            logger.error("Failed to open encoder: \(error.localizedDescription)")
-            errorMessage = "Failed to create recording file"
+            logger.error("Failed to open memory encoder: \(error.localizedDescription)")
+            errorMessage = "Failed to start recording"
         }
     }
 
     private func finalizeCurrentTrack() async {
         guard let encoder = currentEncoder else { return }
-
-        try? await encoder.close()
 
         let recordedDuration: TimeInterval
         if let start = trackStartTime {
@@ -344,7 +369,6 @@ final class RecordingSession: ObservableObject {
         let finalTitle = previousTrackInfo?.title ?? currentTrackInfo?.title
         let finalArtist = previousTrackInfo?.artist ?? currentTrackInfo?.artist
         let finalAlbum = previousTrackInfo?.album ?? currentTrackInfo?.album
-        let originalFileURL = encoder.fileURL
 
         let endedNaturally: Bool
         let finalPlaybackPosition = playbackPositionAtFinalization()
@@ -360,60 +384,72 @@ final class RecordingSession: ObservableObject {
         let finalPlaybackLog = finalPlaybackPosition.map { String(format: "%.1f", $0) } ?? "nil"
         let startPlaybackLog = trackStartPlaybackPosition.map { String(format: "%.1f", $0) } ?? "nil"
         let expectedDurationLog = expectedTrackDuration.map { String(format: "%.1f", $0) } ?? "nil"
-        var finalFileURL = originalFileURL
+        let totalFrames = encoder.totalFramesWritten
 
-        if shouldSave, let albumDir = albumDirectory(for: finalAlbum), ensureDirectoryExists(albumDir, label: "album") {
-            let desiredURL = albumDir.appendingPathComponent(originalFileURL.lastPathComponent)
-            if desiredURL.path != originalFileURL.path {
-                let uniqueURL = uniqueFileURL(for: desiredURL)
+        let fileName = currentFileName ?? "unknown.m4a"
+
+        var filePath = ""
+        var fileSize: Int64 = 0
+        let savedToDisk = recordedDuration >= 1.0
+
+        if savedToDisk, let pendingDir = pendingDirectory() {
+            try? await encoder.close()
+            if ensureDirectoryExists(pendingDir, label: "pending") {
+                let fileURL = pendingDir.appendingPathComponent(fileName)
+                let finalURL = uniqueFileURL(for: fileURL)
                 do {
-                    try FileManager.default.moveItem(at: originalFileURL, to: uniqueURL)
-                    finalFileURL = uniqueURL
+                    try await encoder.writeToFile(url: finalURL)
+                    filePath = finalURL.path
+                    fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
                 } catch {
-                    logger.error("Failed to move file to album folder: \(error.localizedDescription)")
+                    logger.error("Failed to write pending file: \(error.localizedDescription)")
                 }
             }
+        } else {
+            try? await encoder.close()
         }
 
-        let filePath = finalFileURL.path
-        let fileSize = (try? FileManager.default.attributesOfItem(atPath: filePath)[.size] as? Int64) ?? 0
-        logger.info("finalize: file=\(finalFileURL.lastPathComponent) size=\(fileSize) recorded=\(String(format: "%.1f", recordedDuration))s start=\(startPlaybackLog)s final=\(finalPlaybackLog)s expected=\(expectedDurationLog)s shouldSave=\(shouldSave) paused=\(self.isTrackPaused) ended=\(endedNaturally)")
+        if savedToDisk {
+            logger.info("finalize: file=\(fileName) size=\(fileSize) recorded=\(String(format: "%.1f", recordedDuration))s start=\(startPlaybackLog)s final=\(finalPlaybackLog)s expected=\(expectedDurationLog)s shouldSave=\(shouldSave) paused=\(self.isTrackPaused) ended=\(endedNaturally) frames=\(totalFrames)")
 
-        if shouldSave {
             let info = RecordingCompletedInfo(
                 title: finalTitle,
                 artist: finalArtist,
                 album: finalAlbum,
                 sourceAppName: previousTrackInfo?.bundleIdentifier ?? currentTrackInfo?.bundleIdentifier,
                 libraryIdentifier: currentLibraryIdentifier,
-                fileName: finalFileURL.lastPathComponent,
+                fileName: fileName,
                 filePath: filePath,
                 duration: recordedDuration,
                 fileSize: fileSize,
                 sampleRate: 44100,
                 channels: 2,
-                startedAt: trackStartTime ?? Date()
+                startedAt: trackStartTime ?? Date(),
+                passedRetention: shouldSave
             )
 
             onRecordingComplete(info)
-            recordedStore?.markRecorded(
-                identifier: previousTrackInfo?.contentItemIdentifier ?? currentTrackInfo?.contentItemIdentifier,
-                title: finalTitle,
-                artist: finalArtist,
-                album: finalAlbum
-            )
-            logger.info("Saved: \(finalFileURL.lastPathComponent) (\(String(format: "%.1f", recordedDuration))s)")
-        } else {
-            try? FileManager.default.removeItem(atPath: originalFileURL.path)
 
-            var reasons: [String] = []
-            if isTrackPaused { reasons.append("paused") }
-            if !endedNaturally {
-                reasons.append(
-                    "not-ended(recorded=\(String(format: "%.1f", recordedDuration))s,start=\(startPlaybackLog)s,final=\(finalPlaybackLog)s,expected=\(expectedDurationLog)s)"
+            if shouldSave {
+                recordedStore?.markRecorded(
+                    identifier: previousTrackInfo?.contentItemIdentifier ?? currentTrackInfo?.contentItemIdentifier,
+                    title: finalTitle,
+                    artist: finalArtist,
+                    album: finalAlbum
                 )
+                logger.info("Pending: \(fileName) (\(String(format: "%.1f", recordedDuration))s)")
+            } else {
+                var reasons: [String] = []
+                if isTrackPaused { reasons.append("paused") }
+                if !endedNaturally {
+                    reasons.append(
+                        "not-ended(recorded=\(String(format: "%.1f", recordedDuration))s,start=\(startPlaybackLog)s,final=\(finalPlaybackLog)s,expected=\(expectedDurationLog)s)"
+                    )
+                }
+                logger.info("Kept in pending: \(fileName) reasons: \(reasons.joined(separator: ", "))")
             }
-            logger.info("Discarded: \(originalFileURL.lastPathComponent) reasons: \(reasons.joined(separator: ", "))")
+        } else {
+            logger.info("Discarded (too short): \(fileName) (\(String(format: "%.1f", recordedDuration))s)")
         }
 
         currentEncoder = nil

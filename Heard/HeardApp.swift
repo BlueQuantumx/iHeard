@@ -1,16 +1,52 @@
-import SwiftUI
+import OSLog
 import SwiftData
+import SwiftUI
 
 @main
 struct HeardApp: App {
+    private static let logger = Logger(
+        subsystem: "top.zeluyix.Heard",
+        category: "App"
+    )
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([Recording.self, MusicLibrary.self])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        let modelConfiguration = ModelConfiguration(
+            schema: schema,
+            isStoredInMemoryOnly: false
+        )
 
         do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            return try ModelContainer(
+                for: schema,
+                configurations: [modelConfiguration]
+            )
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            Self.logger.warning(
+                "ModelContainer creation failed, removing store: \(error.localizedDescription)"
+            )
+            let storeURL = modelConfiguration.url
+            let fileManager = FileManager.default
+            let parentDir = storeURL.deletingLastPathComponent()
+            let baseName = storeURL.deletingPathExtension().lastPathComponent
+            if let contents = try? fileManager.contentsOfDirectory(
+                at: parentDir,
+                includingPropertiesForKeys: nil
+            ) {
+                for file in contents
+                where file.lastPathComponent.hasPrefix(baseName) {
+                    try? fileManager.removeItem(at: file)
+                }
+            }
+            try? fileManager.removeItem(at: storeURL)
+            do {
+                return try ModelContainer(
+                    for: schema,
+                    configurations: [modelConfiguration]
+                )
+            } catch {
+                fatalError("Could not create ModelContainer: \(error)")
+            }
         }
     }()
 

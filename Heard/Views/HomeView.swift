@@ -96,7 +96,7 @@ struct HomeView: View {
         VStack(spacing: 8) {
             ProgressView(value: min(elapsed, duration), total: duration)
                 .progressViewStyle(.linear)
-                .tint(.primary)
+                .tint(.accentColor)
 
             HStack {
                 Text(formatTime(elapsed))
@@ -116,9 +116,9 @@ struct HomeView: View {
 
     private func metaSection(_ info: NowPlayingInfo) -> some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(info.isPlaying ? .green : .orange)
-                .frame(width: 7, height: 7)
+            Image(systemName: info.isPlaying ? "play.circle.fill" : "pause.circle.fill")
+                .foregroundStyle(info.isPlaying ? .green : .orange)
+                .font(.caption)
 
             Text(info.isPlaying ? "Now Playing" : "Paused")
                 .font(.caption)
@@ -161,7 +161,8 @@ struct HomeView: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.vertical, 60)
+        .frame(maxWidth: .infinity)
     }
 
     private var recentRecordingsSection: some View {
@@ -174,34 +175,95 @@ struct HomeView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(viewModel.recentRecordings) { r in
-                    Button {
-                        editingRecording = r
-                        editingTitle = r.title ?? ""
-                        editingArtist = r.artist ?? ""
-                        editingAlbum = r.album ?? ""
-                    } label: {
+                    HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(r.title ?? "Unknown Title")
-                                .font(.body)
+                            HStack(spacing: 6) {
+                                if !r.isConfirmed {
+                                    if r.passedRetention {
+                                        Image(systemName: "clock.badge.questionmark")
+                                            .font(.caption)
+                                            .foregroundStyle(.orange)
+                                            .accessibilityLabel("待确认")
+                                    } else {
+                                        Image(systemName: "exclamationmark.triangle.fill")
+                                            .font(.caption)
+                                            .foregroundStyle(.red)
+                                            .accessibilityLabel("录制不完整")
+                                    }
+                                }
 
-                            HStack {
+                                Text(r.title ?? "Unknown Title")
+                                    .font(.body)
+
+                                if !r.passedRetention {
+                                    Text("不完整")
+                                        .font(.caption2)
+                                        .foregroundStyle(.red)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1)
+                                        .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 4))
+                                }
+                            }
+
+                            HStack(spacing: 8) {
                                 if let artist = r.artist {
                                     Text(artist)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
 
-                                Spacer()
+                                if r.artist != nil {
+                                    Text("·")
+                                        .foregroundStyle(.tertiary)
+                                        .font(.caption)
+                                }
 
                                 Text(formatDate(r.startedAt))
                                     .font(.caption)
                                     .foregroundStyle(.tertiary)
                             }
                         }
-                        .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            editingRecording = r
+                            editingTitle = r.title ?? ""
+                            editingArtist = r.artist ?? ""
+                            editingAlbum = r.album ?? ""
+                        }
+
+                        if !r.isConfirmed {
+                            HStack(spacing: 6) {
+                                Button {
+                                    viewModel.confirmRecording(id: r.id)
+                                } label: {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(.green)
+                                        .font(.title3)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("确认保存")
+                                .help("确认保存")
+
+                                Button {
+                                    viewModel.discardRecording(id: r.id)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.red)
+                                        .font(.title3)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("丢弃录音")
+                                .help("丢弃")
+                            }
+                        } else {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green.opacity(0.5))
+                                .font(.title3)
+                                .accessibilityLabel("已保存")
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .padding(.vertical, 8)
 
                     Divider()
                 }
@@ -211,19 +273,23 @@ struct HomeView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .frame(maxWidth: 680)
         .sheet(item: $editingRecording) { rec in
-            VStack(spacing: 12) {
+            VStack(spacing: 16) {
                 Text("编辑元数据")
                     .font(.headline)
 
-                TextField("标题", text: $editingTitle)
-                TextField("艺术家", text: $editingArtist)
-                TextField("专辑", text: $editingAlbum)
+                Form {
+                    TextField("标题", text: $editingTitle)
+                    TextField("艺术家", text: $editingArtist)
+                    TextField("专辑", text: $editingAlbum)
+                }
+                .formStyle(.grouped)
 
-                HStack {
+                HStack(spacing: 12) {
                     Button("取消") {
                         editingRecording = nil
                     }
-                    Spacer()
+                    .keyboardShortcut(.escape)
+
                     Button("保存") {
                         viewModel.updateRecentRecording(
                             id: rec.id,
@@ -235,7 +301,6 @@ struct HomeView: View {
                     }
                     .keyboardShortcut(.defaultAction)
                 }
-                .padding(.top, 8)
             }
             .padding(20)
             .frame(minWidth: 360)

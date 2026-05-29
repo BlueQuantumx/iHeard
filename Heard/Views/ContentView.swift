@@ -37,7 +37,7 @@ struct ContentView: View {
         }
         .navigationSplitViewStyle(.prominentDetail)
         .toolbar {
-            ToolbarItem(placement: .principal) {
+            ToolbarItem(placement: .automatic) {
                 RecordingControls(viewModel: viewModel)
             }
         }
@@ -53,11 +53,9 @@ struct ContentView: View {
 
     private var sidebar: some View {
         List(selection: $selectedItem) {
-            Section {
-                ForEach(SidebarItem.allCases, id: \.self) { item in
-                    Label(item.label, systemImage: item.icon)
-                        .tag(item)
-                }
+            ForEach(SidebarItem.allCases, id: \.self) { item in
+                Label(item.label, systemImage: item.icon)
+                    .tag(item)
             }
         }
         .listStyle(.sidebar)
@@ -83,12 +81,13 @@ struct ContentView: View {
             if viewModel.isRecording || viewModel.currentTitle != nil {
                 NowPlayingDisplay(viewModel: viewModel)
                     .padding(.horizontal, 24)
-                    .padding(.top, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
+
+                Divider()
             }
 
-            Divider()
-
-            contentForItem(selectedItem ?? .library)
+            contentForItem(selectedItem ?? .home)
         }
     }
 

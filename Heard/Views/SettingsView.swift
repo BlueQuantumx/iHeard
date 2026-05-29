@@ -30,15 +30,15 @@ struct SettingsView: View {
 
                     Spacer()
 
-                    Button {
-                        newLibraryName = ""
-                        showLibrarySheet = true
-                    } label: {
-                        Label("New Library", systemImage: "plus")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .labelStyle(.titleOnly)
+                Button {
+                    newLibraryName = ""
+                    showLibrarySheet = true
+                } label: {
+                    Label("新建 Library", systemImage: "plus")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .labelStyle(.titleOnly)
                 }
 
                 Divider()
@@ -67,7 +67,7 @@ struct SettingsView: View {
             Image(systemName: library.id == viewModel.currentLibrary?.id
                   ? "checkmark.circle.fill"
                   : "circle")
-                .foregroundStyle(library.id == viewModel.currentLibrary?.id ? Color.blue : Color.secondary.opacity(0.3))
+                .foregroundStyle(library.id == viewModel.currentLibrary?.id ? Color.accentColor : Color.secondary.opacity(0.3))
                 .font(.body)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -83,52 +83,55 @@ struct SettingsView: View {
             Spacer()
 
             if library.id != viewModel.currentLibrary?.id {
-                Button("Select") {
+                Button("选择") {
                     viewModel.selectLibrary(library)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+            } else {
+                Text("使用中")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
             }
 
-            Button("Change Folder") {
+            Button("更换目录") {
                 viewModel.changeLibraryDirectory(library)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
 
-            Button {
+            Button(role: .destructive) {
                 viewModel.deleteLibrary(library)
             } label: {
-                Image(systemName: "trash")
-                    .foregroundStyle(.secondary)
+                Label("删除", systemImage: "trash")
+                    .labelStyle(.iconOnly)
             }
             .buttonStyle(.plain)
             .controlSize(.small)
-            .help("Delete library")
+            .help("删除 Library")
         }
         .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            viewModel.selectLibrary(library)
-        }
     }
 
     private var libraryCreateSheet: some View {
         VStack(spacing: 20) {
-            Text("New Library")
+            Text("新建 Library")
                 .font(.headline)
 
-            TextField("Library name", text: $newLibraryName)
+            TextField("Library 名称", text: $newLibraryName)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 240)
 
             HStack(spacing: 12) {
-                Button("Cancel") {
+                Button("取消") {
                     showLibrarySheet = false
                 }
                 .keyboardShortcut(.escape)
 
-                Button("Create") {
+                Button("创建") {
                     let name = newLibraryName.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !name.isEmpty {
                         viewModel.createLibrary(name: name)
