@@ -35,6 +35,7 @@ struct ContentView: View {
         } detail: {
             detailContent
         }
+        .navigationTitle("iHeard")
         .navigationSplitViewStyle(.prominentDetail)
         .toolbar {
             ToolbarItem(placement: .automatic) {
@@ -59,21 +60,21 @@ struct ContentView: View {
             }
         }
         .listStyle(.sidebar)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                Image(systemName: "waveform")
-                    .font(.title)
-                    .foregroundStyle(.blue)
-
-                Text("Heard")
-                    .font(.title2)
-                    .fontWeight(.bold)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
-        }
+//        .safeAreaInset(edge: .top, spacing: 0) {
+//            VStack(alignment: .leading, spacing: 2) {
+//                Image(systemName: "waveform")
+//                    .font(.title)
+//                    .foregroundStyle(.blue)
+//
+//                Text("Heard")
+//                    .font(.title2)
+//                    .fontWeight(.bold)
+//            }
+//            .frame(maxWidth: .infinity, alignment: .leading)
+//            .padding(.horizontal, 14)
+//            .padding(.top, 16)
+//            .padding(.bottom, 8)
+//        }
     }
 
     private var detailContent: some View {

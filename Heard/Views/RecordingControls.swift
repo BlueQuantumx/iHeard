@@ -35,7 +35,7 @@ struct RecordingControls: View {
                 .frame(width: 150)
 
             Button {
-                viewModel.startRecording()
+                viewModel.startMonitoring()
             } label: {
                 Label("Start Recording", systemImage: "record.circle")
             }

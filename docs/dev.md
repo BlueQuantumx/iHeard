@@ -42,7 +42,7 @@ Vendor/
 系统音频输出
     │
     ▼
-SCStream (ScreenCaptureKit) ─── CMSampleBuffer
+Core Audio Process Tap ─── private aggregate device ─── CMSampleBuffer
     │
     ▼
 AVAssetWriterInput ─── ALAC .m4a 文件
@@ -68,13 +68,12 @@ finalizeCurrentTrack()
 
 ### AudioCaptureEngine
 
--   使用 `SCShareableContent.current` 获取可用显示器
--   创建 `SCStream`，配置 `capturesAudio = true` + `excludesCurrentProcessAudio = true`
--   **必须同时订阅 `.audio` 和 `.screen` 输出**，否则 SCStream 报错
--   屏幕帧在 handler 中静默丢弃
+-   使用 `AudioHardwareCreateProcessTap` 创建全局系统音频 tap
+-   将 tap 挂到 private aggregate device，并通过 `AudioDeviceIOProcID` 接收音频
+-   将 `AudioBufferList` 转换为音频 `CMSampleBuffer`
 -   音频 `CMSampleBuffer` → `RecordingSession.handleAudioSample()`
 
-**权限**: 屏幕录制（系统音频录制），TCC 控制，通过 `NSScreenCaptureUsageDescription` 说明
+**权限**: 系统音频录制，TCC 控制，通过 `NSAudioCaptureUsageDescription` 说明
 
 ### AudioEncoder
 
@@ -152,14 +151,14 @@ xcodebuild -project Heard.xcodeproj -scheme Heard -configuration Debug build
 -   `ENABLE_USER_SCRIPT_SANDBOXING = NO`（允许脚本阶段拷贝 framework）
 -   `CODE_SIGN_ENTITLEMENTS = Heard/Heard.entitlements`
 -   `ENABLE_USER_SELECTED_FILES = readwrite`（允许写入用户选定文件夹）
--   `INFOPLIST_KEY_NSScreenCaptureUsageDescription`（屏幕录制权限说明）
+-   `INFOPLIST_KEY_NSAudioCaptureUsageDescription`（系统音频录制权限说明）
 
 ### 关键日志标签
 
 ```
 top.zeluyix.Heard:
   ├── NowPlaying  — mediaremote-adapter 流解析
-  ├── Capture     — SCStream 状态
+  ├── Capture     — Core Audio tap 状态
   ├── Encoder     — ALAC 编码
   ├── Session     — 录制会话状态
   └── RecordedTracks — 去重存储
@@ -175,7 +174,7 @@ top.zeluyix.Heard:
    ```
    应输出当前播放曲目的 JSON。
 
-2. **音频流启动失败** — 检查系统设置 → 隐私与安全性 → 屏幕录制，确认 Heard 已授权。
+2. **音频流启动失败** — 检查系统设置 → 隐私与安全性 → 屏幕与系统音频录制，确认 Heard 已授权。
 
 3. **ALAC 编码错误** — 确保 `AVEncoderBitDepthHintKey` 已设置。
 

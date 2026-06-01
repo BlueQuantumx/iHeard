@@ -38,8 +38,8 @@ final class RecordingViewModel: ObservableObject {
     private var modelContext: ModelContext?
     private var displayElapsedTimer: Timer?
 
-    private lazy var session: RecordingSession = {
-        let s = RecordingSession { [weak self] info in
+    private lazy var session: MonitorSession = {
+        let s = MonitorSession { [weak self] info in
             self?.saveRecording(info)
         }
         return s
@@ -222,7 +222,7 @@ final class RecordingViewModel: ObservableObject {
         }
     }
 
-    func startRecording() {
+    func startMonitoring() {
         guard currentLibrary != nil, session.hasLibraryDirectory else {
             showError(message: "Please select a library first")
             return
@@ -230,7 +230,7 @@ final class RecordingViewModel: ObservableObject {
 
         Task {
             do {
-                try await session.startRecording()
+                try await session.startMonitoring()
                 isRecording = true
                 subscribeToSession()
                 startTimer()
@@ -286,7 +286,7 @@ final class RecordingViewModel: ObservableObject {
         elapsedTime = 0
     }
 
-    private func saveRecording(_ info: RecordingSession.RecordingCompletedInfo) {
+    private func saveRecording(_ info: MonitorSession.RecordingCompletedInfo) {
         if let context = modelContext {
             let recording = Recording(
                 title: info.title,

@@ -4,7 +4,7 @@ macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音�
 
 ## 功能
 
--   **系统音频捕获** — 基于 ScreenCaptureKit 捕获 macOS 系统音频输出
+-   **系统音频捕获** — 基于 Core Audio Process Tap 捕获 macOS 系统音频输出
 -   **无损录制** — Apple Lossless (ALAC) 编码，输出 `.m4a` 文件
 -   **自动切分** — 读取其他 App 的播放信息，曲目切换时自动分文件
 -   **智能命名** — 按"艺人 - 曲名.m4a"格式化文件名
@@ -16,13 +16,13 @@ macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音�
 ## 系统要求
 
 -   macOS 14.2+
--   屏幕录制权限（系统音频捕获需要）
+-   系统音频录制权限
 
 ## 使用说明
 
 1. 启动 Heard
 2. 在 Settings 中选择录音输出文件夹
-3. 点击 **Start Recording**，授权屏幕录制权限
+3. 点击 **Start Recording**，授权系统音频录制权限
 4. 播放音乐（Apple Music / Spotify / 浏览器等）
 5. Heard 自动检测曲目切换，生成独立无损文件
 6. 点击 **Stop Recording** 结束
@@ -31,7 +31,7 @@ macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音�
 
 | 模块 | 技术 |
 |------|------|
-| 音频捕获 | ScreenCaptureKit + SCStream |
+| 音频捕获 | Core Audio Process Tap + private aggregate device |
 | 无损编码 | AVAssetWriter + kAudioFormatAppleLossless |
 | 播放信息 | mediaremote-adapter (Perl + CoreFoundation) |
 | 数据存储 | SwiftData |

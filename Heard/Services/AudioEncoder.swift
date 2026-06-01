@@ -16,7 +16,6 @@ final class AudioEncoder {
     private(set) var totalFramesWritten: Int64 = 0
 
     private var bufferedSamples: [CMSampleBuffer] = []
-    private let samplesLock = NSLock()
 
     private let useMemoryBuffer: Bool
 
@@ -26,7 +25,7 @@ final class AudioEncoder {
 
     func open(sampleRate: Float64 = 44100, channels: UInt32 = 2) throws {
         if useMemoryBuffer {
-            samplesLock.withLock { bufferedSamples.removeAll() }
+            bufferedSamples.removeAll()
             totalFramesWritten = 0
             isOpen = true
         } else {
@@ -47,9 +46,8 @@ final class AudioEncoder {
         }
 
         if useMemoryBuffer {
-            samplesLock.withLock {
-                bufferedSamples.append(sampleBuffer)
-            }
+            bufferedSamples.append(sampleBuffer)
+
             totalFramesWritten += Int64(
                 CMSampleBufferGetNumSamples(sampleBuffer)
             )
@@ -87,7 +85,7 @@ final class AudioEncoder {
 
         if useMemoryBuffer {
             isOpen = false
-            let count = samplesLock.withLock { bufferedSamples.count }
+            let count = bufferedSamples.count
             logger.info(
                 "Memory encoder closed: \(self.totalFramesWritten) frames, \(count) buffers"
             )
@@ -121,11 +119,11 @@ final class AudioEncoder {
     func writeToFile(url: URL) async throws {
         guard useMemoryBuffer else { return }
 
-        let samples: [CMSampleBuffer] = samplesLock.withLock {
+        let samples: [CMSampleBuffer] = {
             let copy = bufferedSamples
             bufferedSamples.removeAll()
             return copy
-        }
+        }()
 
         guard !samples.isEmpty else {
             logger.warning("No samples to write")
@@ -189,7 +187,7 @@ final class AudioEncoder {
         }
         input.markAsFinished()
 
-        try await withCheckedContinuation {
+        await withCheckedContinuation {
             (continuation: CheckedContinuation<Void, Never>) in
             writer.finishWriting {
                 continuation.resume()
@@ -202,114 +200,6 @@ final class AudioEncoder {
 
         totalFramesWritten += frames
         logger.info("Flushed \(frames) frames to \(url.lastPathComponent)")
-
-        guard !samples.isEmpty else {
-            logger.warning("No samples to write")
-            return
-        }
-
-        let writer = try AVAssetWriter(url: url, fileType: .m4a)
-
-        let sampleBuffer = samples.first!
-
-        var sampleRate = Float64(44100)
-        var channels = UInt32(2)
-        if let formatDescription = CMSampleBufferGetFormatDescription(
-            sampleBuffer
-        ),
-            let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(
-                formatDescription
-            )
-        {
-            sampleRate = asbd.pointee.mSampleRate
-            channels = asbd.pointee.mChannelsPerFrame
-        }
-
-        let outputSettings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatAppleLossless,
-            AVSampleRateKey: sampleRate,
-            AVNumberOfChannelsKey: channels,
-            AVEncoderBitDepthHintKey: 16,
-        ]
-
-        let input = AVAssetWriterInput(
-            mediaType: .audio,
-            outputSettings: outputSettings
-        )
-        input.expectsMediaDataInRealTime = false
-
-        guard writer.canAdd(input) else {
-            throw NSError(
-                domain: "AudioEncoder",
-                code: -3,
-                userInfo: [NSLocalizedDescriptionKey: "Cannot add audio input"]
-            )
-        }
-
-        writer.add(input)
-        if !metadataItems.isEmpty {
-            writer.metadata = metadataItems
-        }
-
-        let firstPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        writer.startWriting()
-        writer.startSession(atSourceTime: firstPTS)
-
-        let flushQueue = DispatchQueue(
-            label: "top.zeluyix.Heard.encoder.flush",
-            qos: .userInitiated
-        )
-
-        let writeResult = await withCheckedContinuation {
-            (continuation: CheckedContinuation<Error?, Never>) in
-            final class Context: Sendable {
-                let input: AVAssetWriterInput
-                let writer: AVAssetWriter
-                let samples: [CMSampleBuffer]
-                var index = 0
-                var framesWritten: Int64 = 0
-                init(
-                    input: AVAssetWriterInput,
-                    writer: AVAssetWriter,
-                    samples: [CMSampleBuffer]
-                ) {
-                    self.input = input
-                    self.writer = writer
-                    self.samples = samples
-                }
-            }
-            let ctx = Context(input: input, writer: writer, samples: samples)
-            ctx.input.requestMediaDataWhenReady(on: flushQueue) {
-                while ctx.input.isReadyForMoreMediaData,
-                    ctx.index < ctx.samples.count
-                {
-                    let buf = ctx.samples[ctx.index]
-                    if ctx.input.append(buf) {
-                        ctx.framesWritten += Int64(
-                            CMSampleBufferGetNumSamples(buf)
-                        )
-                    }
-                    ctx.index += 1
-                }
-
-                if ctx.index >= ctx.samples.count {
-                    ctx.input.markAsFinished()
-                    ctx.writer.finishWriting {
-                        continuation.resume(returning: ctx.writer.error)
-                    }
-                }
-            }
-        }
-
-        if let error = writeResult {
-            logger.error("Flush to file failed: \(error.localizedDescription)")
-            throw error
-        }
-
-        totalFramesWritten += framesWritten
-        logger.info(
-            "Flushed \(framesWritten) frames to \(url.lastPathComponent)"
-        )
     }
 
     deinit {
