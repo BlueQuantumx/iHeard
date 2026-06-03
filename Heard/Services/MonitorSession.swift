@@ -413,16 +413,15 @@ final class MonitorSession: ObservableObject {
     }
 
     private func handleAudioSample(_ sampleBuffer: CMSampleBuffer) {
+        self.sampleCount += 1
+        if self.sampleCount == 1 || self.sampleCount % 200 == 0 {
+            logger.info(
+                "handleAudioSample: received \(self.sampleCount) samples"
+            )
+        }
         guard let encoder = currentEncoder else {
-            self.sampleCount += 1
-            if self.sampleCount == 1 || self.sampleCount % 200 == 0 {
-                logger.warning(
-                    "handleAudioSample: no encoder (dropped \(self.sampleCount) samples)"
-                )
-            }
             return
         }
-        self.sampleCount = 0
         do {
             try encoder.write(sampleBuffer)
         } catch {
