@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>This app requires access to application audio</string>
+	<string>This app needs capturing system audio to record</string>
 </dict>
 </plist>

@@ -29,9 +29,22 @@
 		3912D1CD2FADDDFE0004C383 /* iHeardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iHeardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		39A68DC92FD1E28A002257F9 /* Exceptions for "iHeard" folder in "iHeard" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 3912D1B32FADDDFD0004C383 /* iHeard */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		3912D1B62FADDDFD0004C383 /* iHeard */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				39A68DC92FD1E28A002257F9 /* Exceptions for "iHeard" folder in "iHeard" target */,
+			);
 			path = iHeard;
 			sourceTree = "<group>";
 		};
