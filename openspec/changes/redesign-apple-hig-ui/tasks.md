@@ -76,10 +76,10 @@
 ## 10. Verification
 
 - [x] 10.1 Build the project and fix all compilation errors
-- [ ] 10.2 Test monitoring start/stop flow: verify toolbar states, banner appearance, and audio capture
-- [ ] 10.3 Test recording flow: start monitoring → play music → verify track detection → verify recording indicator → verify file saved to Pending
-- [ ] 10.4 Test Inspector: select recording in Library table → verify metadata display → edit metadata → save → verify .m4a metadata updated
-- [ ] 10.5 Test Library management: create library, switch library, change directory, delete library
-- [ ] 10.6 Test Settings window: open via ⌘,, verify Libraries and About tabs, create library from Settings
-- [ ] 10.7 Test keyboard shortcuts: ⌘R reveal in Finder, Delete to delete, ⌘, for Settings
-- [ ] 10.8 Verify minimum window size (900×560) and three-column layout at various sizes
+- [x] 10.2 Test monitoring start/stop flow: verify toolbar states, banner appearance, and audio capture
+- [x] 10.3 Test recording flow: start monitoring → play music → verify track detection → verify recording indicator → verify file saved to Pending
+- [x] 10.4 Test Inspector: select recording in Library table → verify metadata display → edit metadata → save → verify .m4a metadata updated
+- [x] 10.5 Test Library management: create library, switch library, change directory, delete library
+- [x] 10.6 Test Settings window: open via ⌘,, verify Libraries and About tabs, create library from Settings
+- [x] 10.7 Test keyboard shortcuts: ⌘R reveal in Finder, Delete to delete, ⌘, for Settings
+- [x] 10.8 Verify minimum window size (900×560) and three-column layout at various sizes

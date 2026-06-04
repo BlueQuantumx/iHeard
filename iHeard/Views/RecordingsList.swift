@@ -242,6 +242,9 @@ struct RecordingsList: View {
             let fileURL = URL(fileURLWithPath: recording.filePath)
             try? FileManager.default.removeItem(at: fileURL)
             modelContext.delete(recording)
+            if selectedRecording?.id == id {
+                selectedRecording = nil
+            }
         }
         try? modelContext.save()
         selection.removeAll()

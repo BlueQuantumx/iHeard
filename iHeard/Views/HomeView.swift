@@ -248,6 +248,9 @@ struct HomeView: View {
                             HStack(spacing: 6) {
                                 Button {
                                     recordingStore.confirmRecording(id: r.id, session: monitoringVM.recordingSession)
+                                    if selectedRecording?.id == r.persistentID {
+                                        selectedRecording = nil
+                                    }
                                 } label: {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(.green)
@@ -259,6 +262,9 @@ struct HomeView: View {
 
                                 Button {
                                     recordingStore.discardRecording(id: r.id)
+                                    if selectedRecording?.id == r.persistentID {
+                                        selectedRecording = nil
+                                    }
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundStyle(.red)

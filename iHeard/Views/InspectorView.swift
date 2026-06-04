@@ -93,13 +93,11 @@ struct InspectorView: View {
                     resetEditFields()
                 }
                 .keyboardShortcut(.escape)
-                .disabled(!isEditing)
 
                 Button("Save") {
                     saveMetadata(recording)
                 }
                 .keyboardShortcut(.return)
-                .disabled(!isEditing)
             }
         }
         .padding(12)
