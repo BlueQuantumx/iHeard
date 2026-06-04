@@ -449,6 +449,7 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iHeard/Info.plist;
 				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "iHeard needs to capture system audio to record music tracks.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -498,6 +499,7 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iHeard/Info.plist;
 				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "iHeard needs to capture system audio to record music tracks.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
