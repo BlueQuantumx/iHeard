@@ -2,7 +2,10 @@ import SwiftUI
 import SwiftData
 
 struct RecordingsList: View {
-    @ObservedObject var viewModel: RecordingViewModel
+    @ObservedObject var libraryVM: LibraryViewModel
+    @ObservedObject var recordingStore: RecordingStore
+    @Binding var selectedRecording: Recording?
+
     @Query(sort: \Recording.startedAt, order: .reverse) private var allRecordings: [Recording]
     @Environment(\.modelContext) private var modelContext
     @State private var selection: Set<Recording.ID> = []
@@ -57,6 +60,16 @@ struct RecordingsList: View {
                         }
                     }
 
+                    TableColumn("Album") { recording in
+                        if let album = recording.album {
+                            Text(album)
+                                .font(.callout)
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .width(ideal: 100)
+
                     TableColumn("Source") { recording in
                         if let source = recording.sourceAppName {
                             Text(source)
@@ -68,7 +81,7 @@ struct RecordingsList: View {
 
                     TableColumn("Library") { recording in
                         if let lib = recording.libraryIdentifier,
-                           let library = viewModel.libraries.first(where: { $0.id.uuidString == lib }) {
+                           let library = libraryVM.libraries.first(where: { $0.id.uuidString == lib }) {
                             Text(library.name)
                                 .font(.callout)
                                 .foregroundStyle(.tertiary)
@@ -96,21 +109,28 @@ struct RecordingsList: View {
                 }
                 .tableStyle(.inset)
                 .alternatingRowBackgrounds()
-                .contextMenu(forSelectionType: Recording.ID.self) { _ in
+                .contextMenu(forSelectionType: Recording.ID.self) { items in
                     Button {
                         revealSelectedInFinder()
                     } label: {
-                        Label("在 Finder 中显示", systemImage: "arrow.right.circle")
+                        Label("Reveal in Finder", systemImage: "arrow.right.circle")
+                    }
+                    Divider()
+                    Button("Copy File Path") {
+                        copySelectedFilePath()
                     }
                     Divider()
                     Button(role: .destructive) {
                         deleteSelected()
                     } label: {
-                        Label("删除", systemImage: "trash")
+                        Label("Delete", systemImage: "trash")
                     }
                 }
                 .onDeleteCommand {
                     deleteSelected()
+                }
+                .onChange(of: selection) { _, newValue in
+                    updateInspectorSelection(newValue)
                 }
             }
         }
@@ -131,7 +151,7 @@ struct RecordingsList: View {
             libraryFilterPicker
 
             HStack(spacing: 12) {
-                Text("\(recordings.count) \(recordings.count == 1 ? "首" : "首")")
+                Text("\(recordings.count) \(recordings.count == 1 ? "recording" : "recordings")")
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
@@ -153,7 +173,7 @@ struct RecordingsList: View {
         Picker("Library", selection: $libraryFilter) {
             Text("All Libraries").tag(nil as String?)
             Divider()
-            ForEach(viewModel.libraries, id: \.id) { library in
+            ForEach(libraryVM.libraries, id: \.id) { library in
                 Text(library.name).tag(library.id.uuidString as String?)
             }
         }
@@ -165,21 +185,20 @@ struct RecordingsList: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "waveform")
-                .font(.system(size: 36, weight: .light))
-                .foregroundStyle(.quaternary)
+        ContentUnavailableView(
+            "No Recordings Yet",
+            systemImage: "music.note.list",
+            description: Text("Captured audio will appear here.")
+        )
+    }
 
-            Text("No Recordings Yet")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-
-            Text("Captured audio will appear here.")
-                .font(.callout)
-                .foregroundStyle(.tertiary)
+    private func updateInspectorSelection(_ newSelection: Set<Recording.ID>) {
+        guard let id = newSelection.first,
+              let recording = recordings.first(where: { $0.id == id }) else {
+            selectedRecording = nil
+            return
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.vertical, 48)
+        selectedRecording = recording
     }
 
     private func fileExists(_ recording: Recording) -> Bool {
@@ -208,6 +227,13 @@ struct RecordingsList: View {
             recording.filePath,
             inFileViewerRootedAtPath: ""
         )
+    }
+
+    private func copySelectedFilePath() {
+        guard let id = selection.first,
+              let recording = recordings.first(where: { $0.id == id }) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(recording.filePath, forType: .string)
     }
 
     private func deleteSelected() {

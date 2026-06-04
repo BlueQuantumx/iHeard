@@ -3,19 +3,20 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @StateObject private var viewModel = RecordingViewModel()
+    @StateObject private var monitoringVM = MonitoringViewModel()
+    @StateObject private var libraryVM = LibraryViewModel()
+    private let recordingStore = RecordingStore(modelContext: nil)
     @State private var selectedItem: SidebarItem? = .home
+    @State private var selectedRecording: Recording?
 
     enum SidebarItem: String, CaseIterable {
         case home
         case library
-        case settings
 
         var label: String {
             switch self {
             case .home: return "Home"
             case .library: return "Library"
-            case .settings: return "Settings"
             }
         }
 
@@ -23,7 +24,6 @@ struct ContentView: View {
             switch self {
             case .home: return "music.note.house"
             case .library: return "music.note.list"
-            case .settings: return "gearshape"
             }
         }
     }
@@ -32,23 +32,40 @@ struct ContentView: View {
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
+        } content: {
+            contentArea
         } detail: {
-            detailContent
+            InspectorView(
+                recording: selectedRecording,
+                onSaveMetadata: { recording, title, artist, album in
+                    Task {
+                        try? await recordingStore.saveMetadataWithReembedding(
+                            id: recording.id,
+                            title: title,
+                            artist: artist,
+                            album: album
+                        )
+                    }
+                }
+            )
         }
         .navigationTitle("iHeard")
         .navigationSplitViewStyle(.prominentDetail)
         .toolbar {
-            ToolbarItem(placement: .automatic) {
-                RecordingControls(viewModel: viewModel)
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarControls(monitoringVM: monitoringVM, libraryVM: libraryVM)
             }
         }
         .onAppear {
-            viewModel.setup(with: modelContext)
+            setupViewModels()
         }
-        .alert("Error", isPresented: $viewModel.showError) {
+        .alert("Error", isPresented: .init(
+            get: { monitoringVM.showError || libraryVM.showError },
+            set: { if !$0 { monitoringVM.showError = false; libraryVM.showError = false } }
+        )) {
             Button("OK") {}
         } message: {
-            Text(viewModel.errorMessage ?? "Unknown error")
+            Text(monitoringVM.errorMessage ?? libraryVM.errorMessage ?? "Unknown error")
         }
     }
 
@@ -60,30 +77,12 @@ struct ContentView: View {
             }
         }
         .listStyle(.sidebar)
-//        .safeAreaInset(edge: .top, spacing: 0) {
-//            VStack(alignment: .leading, spacing: 2) {
-//                Image(systemName: "waveform")
-//                    .font(.title)
-//                    .foregroundStyle(.blue)
-//
-//                Text("iHeard")
-//                    .font(.title2)
-//                    .fontWeight(.bold)
-//            }
-//            .frame(maxWidth: .infinity, alignment: .leading)
-//            .padding(.horizontal, 14)
-//            .padding(.top, 16)
-//            .padding(.bottom, 8)
-//        }
     }
 
-    private var detailContent: some View {
+    private var contentArea: some View {
         VStack(spacing: 0) {
-            if viewModel.isRecording || viewModel.currentTitle != nil {
-                NowPlayingDisplay(viewModel: viewModel)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 12)
-                    .padding(.bottom, 4)
+            if monitoringVM.isMonitoring {
+                MonitoringBannerView(monitoringVM: monitoringVM)
 
                 Divider()
             }
@@ -96,11 +95,37 @@ struct ContentView: View {
     private func contentForItem(_ item: SidebarItem) -> some View {
         switch item {
         case .home:
-            HomeView(viewModel: viewModel)
+            HomeView(
+                monitoringVM: monitoringVM,
+                libraryVM: libraryVM,
+                recordingStore: recordingStore,
+                selectedRecording: $selectedRecording
+            )
         case .library:
-            RecordingsList(viewModel: viewModel)
-        case .settings:
-            SettingsView(viewModel: viewModel)
+            RecordingsList(
+                libraryVM: libraryVM,
+                recordingStore: recordingStore,
+                selectedRecording: $selectedRecording
+            )
+        }
+    }
+
+    private func setupViewModels() {
+        libraryVM.setup(with: modelContext)
+        monitoringVM.setupNowPlayingObserver()
+
+        recordingStore.updateContext(modelContext)
+
+        monitoringVM.onRecordingComplete = { [recordingStore] info in
+            recordingStore.saveRecording(info)
+        }
+
+        libraryVM.onFileStatesChanged = { [recordingStore] fileStates in
+            recordingStore.reconcileRecordings(from: fileStates, currentLibraryID: libraryVM.currentLibrary?.id.uuidString)
+        }
+
+        if let library = libraryVM.currentLibrary, let dir = library.resolvedDirectoryURL() {
+            try? monitoringVM.setLibrary(identifier: library.id.uuidString, directoryURL: dir)
         }
     }
 }

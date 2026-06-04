@@ -93,6 +93,7 @@ final class MonitorSession: ObservableObject {
     )
 
     @Published var isMonitoring = false
+    @Published var isRecordingTrack = false
     @Published var currentTrackTitle: String?
     @Published var currentTrackArtist: String?
     @Published var currentTrackAlbum: String?
@@ -246,6 +247,12 @@ final class MonitorSession: ObservableObject {
             Task { @MainActor in
                 self.trackState = self.transform(trackState, info)
 
+                if case .recording = self.trackState {
+                    self.isRecordingTrack = true
+                } else {
+                    self.isRecordingTrack = false
+                }
+
                 self.currentTrackInfo = info
                 self.currentTrackTitle = info.title
                 self.currentTrackArtist = info.artist
@@ -314,6 +321,7 @@ final class MonitorSession: ObservableObject {
         currentEncoder = nil
 
         isMonitoring = false
+        isRecordingTrack = false
         currentFileName = nil
         currentTrackTitle = nil
         currentTrackArtist = nil

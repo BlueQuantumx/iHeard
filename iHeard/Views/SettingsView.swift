@@ -2,23 +2,83 @@ import SwiftUI
 import SwiftData
 
 struct SettingsView: View {
-    @ObservedObject var viewModel: RecordingViewModel
+    @Environment(\.modelContext) private var modelContext
+    @StateObject private var libraryVM = LibraryViewModel()
+
+    var body: some View {
+        TabView {
+            LibrariesSettingsView(libraryVM: libraryVM)
+                .tabItem {
+                    Label("Libraries", systemImage: "books.vertical")
+                }
+
+            aboutTab
+                .tabItem {
+                    Label("About", systemImage: "info.circle")
+                }
+        }
+        .frame(width: 450, height: 320)
+        .onAppear {
+            libraryVM.setup(with: modelContext)
+        }
+    }
+
+    private var librariesTab: some View {
+        LibrariesSettingsView(libraryVM: libraryVM)
+    }
+
+    private var aboutTab: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("iHeard", systemImage: "waveform")
+                        .font(.title2)
+                        .fontWeight(.semibold)
+
+                    Text("Version 1.0")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("File Format", systemImage: "doc.badge.gearshape")
+                        .font(.headline)
+                    Text("Recordings are saved as Apple Lossless (.m4a) audio files.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Divider()
+                        .padding(.vertical, 4)
+
+                    Text("Sample Rate: 44,100 Hz")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("Channels: Stereo (2)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("Bit Depth: 16-bit")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding()
+    }
+}
+
+struct LibrariesSettingsView: View {
+    @ObservedObject var libraryVM: LibraryViewModel
     @State private var newLibraryName = ""
     @State private var showLibrarySheet = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                librariesSection
-                formatSection
-            }
-            .padding(.vertical, 24)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private var librariesSection: some View {
-        GroupBox {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Image(systemName: "books.vertical.fill")
@@ -30,33 +90,32 @@ struct SettingsView: View {
 
                     Spacer()
 
-                Button {
-                    newLibraryName = ""
-                    showLibrarySheet = true
-                } label: {
-                    Label("新建 Library", systemImage: "plus")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .labelStyle(.titleOnly)
+                    Button {
+                        newLibraryName = ""
+                        showLibrarySheet = true
+                    } label: {
+                        Label("New Library", systemImage: "plus")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .labelStyle(.titleOnly)
                 }
 
                 Divider()
 
-                if viewModel.libraries.isEmpty {
+                if libraryVM.libraries.isEmpty {
                     Text("No libraries yet. Create one to get started.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                 } else {
-                    ForEach(viewModel.libraries) { library in
+                    ForEach(libraryVM.libraries) { library in
                         libraryRow(library)
                     }
                 }
             }
-            .padding(8)
+            .padding()
         }
-        .padding(.horizontal)
         .sheet(isPresented: $showLibrarySheet) {
             libraryCreateSheet
         }
@@ -64,10 +123,10 @@ struct SettingsView: View {
 
     private func libraryRow(_ library: MusicLibrary) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: library.id == viewModel.currentLibrary?.id
+            Image(systemName: library.id == libraryVM.currentLibrary?.id
                   ? "checkmark.circle.fill"
                   : "circle")
-                .foregroundStyle(library.id == viewModel.currentLibrary?.id ? Color.accentColor : Color.secondary.opacity(0.3))
+                .foregroundStyle(library.id == libraryVM.currentLibrary?.id ? Color.accentColor : Color.secondary.opacity(0.3))
                 .font(.body)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -82,14 +141,14 @@ struct SettingsView: View {
 
             Spacer()
 
-            if library.id != viewModel.currentLibrary?.id {
-                Button("选择") {
-                    viewModel.selectLibrary(library)
+            if library.id != libraryVM.currentLibrary?.id {
+                Button("Select") {
+                    libraryVM.selectLibrary(library)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             } else {
-                Text("使用中")
+                Text("Active")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
@@ -97,44 +156,44 @@ struct SettingsView: View {
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
             }
 
-            Button("更换目录") {
-                viewModel.changeLibraryDirectory(library)
+            Button("Change Directory") {
+                libraryVM.changeLibraryDirectory(library)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
 
             Button(role: .destructive) {
-                viewModel.deleteLibrary(library)
+                libraryVM.deleteLibrary(library)
             } label: {
-                Label("删除", systemImage: "trash")
+                Label("Delete", systemImage: "trash")
                     .labelStyle(.iconOnly)
             }
             .buttonStyle(.plain)
             .controlSize(.small)
-            .help("删除 Library")
+            .help("Delete Library")
         }
         .padding(.vertical, 4)
     }
 
     private var libraryCreateSheet: some View {
         VStack(spacing: 20) {
-            Text("新建 Library")
+            Text("New Library")
                 .font(.headline)
 
-            TextField("Library 名称", text: $newLibraryName)
+            TextField("Library Name", text: $newLibraryName)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 240)
 
             HStack(spacing: 12) {
-                Button("取消") {
+                Button("Cancel") {
                     showLibrarySheet = false
                 }
                 .keyboardShortcut(.escape)
 
-                Button("创建") {
+                Button("Create") {
                     let name = newLibraryName.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !name.isEmpty {
-                        viewModel.createLibrary(name: name)
+                        libraryVM.createLibrary(name: name)
                         showLibrarySheet = false
                     }
                 }
@@ -144,20 +203,5 @@ struct SettingsView: View {
         }
         .padding(30)
         .frame(width: 320)
-    }
-
-    private var formatSection: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 4) {
-                Label("File Format", systemImage: "doc.badge.gearshape")
-                    .font(.headline)
-                Text("Recordings are saved as Apple Lossless (.m4a) audio files.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal)
     }
 }

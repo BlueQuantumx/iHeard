@@ -53,10 +53,14 @@ struct iHeardApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
-                .frame(minWidth: 720, minHeight: 500)
+                .frame(minWidth: 900, minHeight: 560)
         }
         .modelContainer(sharedModelContainer)
         .windowResizability(.contentMinSize)
-        .windowToolbarStyle(.unified)
+
+        Settings {
+            SettingsView()
+                .modelContainer(sharedModelContainer)
+        }
     }
 }

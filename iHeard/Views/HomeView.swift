@@ -2,16 +2,15 @@ import SwiftUI
 import AppKit
 
 struct HomeView: View {
-    @ObservedObject var viewModel: RecordingViewModel
-    @State private var editingRecording: RecordingViewModel.RecentRecording?
-    @State private var editingTitle: String = ""
-    @State private var editingArtist: String = ""
-    @State private var editingAlbum: String = ""
+    @ObservedObject var monitoringVM: MonitoringViewModel
+    @ObservedObject var libraryVM: LibraryViewModel
+    @ObservedObject var recordingStore: RecordingStore
+    @Binding var selectedRecording: Recording?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                if let info = viewModel.displayInfo, info.title != nil || info.artist != nil {
+                if let info = monitoringVM.displayInfo, info.title != nil || info.artist != nil {
                     nowPlayingCard(info)
                 } else {
                     emptyState
@@ -58,7 +57,7 @@ struct HomeView: View {
 
             if let duration = info.duration, duration > 0 {
                 progressSection(
-                    elapsed: viewModel.displayElapsed,
+                    elapsed: monitoringVM.displayElapsed,
                     duration: duration
                 )
             }
@@ -155,7 +154,7 @@ struct HomeView: View {
                     .font(.headline)
                     .foregroundStyle(.secondary)
 
-                Text("Play audio from any app to see\nnow‑playing information here.")
+                Text("Play audio from any app to see\nnow-playing information here.")
                     .font(.callout)
                     .foregroundStyle(.tertiary)
                     .multilineTextAlignment(.center)
@@ -167,14 +166,30 @@ struct HomeView: View {
 
     private var recentRecordingsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("最近录制")
-                .font(.headline)
+            HStack {
+                Text("Recent Recordings")
+                    .font(.headline)
 
-            if viewModel.recentRecordings.isEmpty {
-                Text("暂无最近录制的歌曲")
-                    .foregroundStyle(.secondary)
+                Spacer()
+
+                if recordingStore.recentRecordings.count > 0 {
+                    Text("\(recordingStore.recentRecordings.count)")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                }
+            }
+
+            if recordingStore.recentRecordings.isEmpty {
+                ContentUnavailableView(
+                    "No Recent Recordings",
+                    systemImage: "waveform",
+                    description: Text("Captured audio will appear here.")
+                )
             } else {
-                ForEach(viewModel.recentRecordings) { r in
+                ForEach(recordingStore.recentRecordings) { r in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
@@ -183,12 +198,12 @@ struct HomeView: View {
                                         Image(systemName: "clock.badge.questionmark")
                                             .font(.caption)
                                             .foregroundStyle(.orange)
-                                            .accessibilityLabel("待确认")
+                                            .accessibilityLabel("Pending confirmation")
                                     } else {
                                         Image(systemName: "exclamationmark.triangle.fill")
                                             .font(.caption)
                                             .foregroundStyle(.red)
-                                            .accessibilityLabel("录制不完整")
+                                            .accessibilityLabel("Incomplete recording")
                                     }
                                 }
 
@@ -196,7 +211,7 @@ struct HomeView: View {
                                     .font(.body)
 
                                 if !r.passedRetention {
-                                    Text("不完整")
+                                    Text("Incomplete")
                                         .font(.caption2)
                                         .foregroundStyle(.red)
                                         .padding(.horizontal, 6)
@@ -212,7 +227,7 @@ struct HomeView: View {
                                         .foregroundStyle(.secondary)
                                 }
 
-                                if r.artist != nil {
+                                if let artist = r.artist {
                                     Text("·")
                                         .foregroundStyle(.tertiary)
                                         .font(.caption)
@@ -226,41 +241,38 @@ struct HomeView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            editingRecording = r
-                            editingTitle = r.title ?? ""
-                            editingArtist = r.artist ?? ""
-                            editingAlbum = r.album ?? ""
+                            selectRecentRecording(r)
                         }
 
                         if !r.isConfirmed {
                             HStack(spacing: 6) {
                                 Button {
-                                    viewModel.confirmRecording(id: r.id)
+                                    recordingStore.confirmRecording(id: r.id, session: monitoringVM.recordingSession)
                                 } label: {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(.green)
                                         .font(.title3)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("确认保存")
-                                .help("确认保存")
+                                .accessibilityLabel("Confirm save")
+                                .help("Confirm save")
 
                                 Button {
-                                    viewModel.discardRecording(id: r.id)
+                                    recordingStore.discardRecording(id: r.id)
                                 } label: {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundStyle(.red)
                                         .font(.title3)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("丢弃录音")
-                                .help("丢弃")
+                                .accessibilityLabel("Discard recording")
+                                .help("Discard")
                             }
                         } else {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(.green.opacity(0.5))
                                 .font(.title3)
-                                .accessibilityLabel("已保存")
+                                .accessibilityLabel("Saved")
                         }
                     }
                     .padding(.vertical, 8)
@@ -272,39 +284,12 @@ struct HomeView: View {
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .frame(maxWidth: 680)
-        .sheet(item: $editingRecording) { rec in
-            VStack(spacing: 16) {
-                Text("编辑元数据")
-                    .font(.headline)
+    }
 
-                Form {
-                    TextField("标题", text: $editingTitle)
-                    TextField("艺术家", text: $editingArtist)
-                    TextField("专辑", text: $editingAlbum)
-                }
-                .formStyle(.grouped)
-
-                HStack(spacing: 12) {
-                    Button("取消") {
-                        editingRecording = nil
-                    }
-                    .keyboardShortcut(.escape)
-
-                    Button("保存") {
-                        viewModel.updateRecentRecording(
-                            id: rec.id,
-                            title: editingTitle.isEmpty ? nil : editingTitle,
-                            artist: editingArtist.isEmpty ? nil : editingArtist,
-                            album: editingAlbum.isEmpty ? nil : editingAlbum
-                        )
-                        editingRecording = nil
-                    }
-                    .keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(20)
-            .frame(minWidth: 360)
-        }
+    private func selectRecentRecording(_ r: RecordingStore.RecentRecording) {
+         guard let persistentID = r.persistentID,
+               let recording = recordingStore.fetchRecording(id: persistentID) else { return }
+        selectedRecording = recording
     }
 
     private func formatDate(_ date: Date) -> String {
