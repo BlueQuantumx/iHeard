@@ -131,9 +131,7 @@ final class NowPlayingMonitor {
             self?.logger.warning(
                 "Monitor process exited: reason=\(reason.rawValue) status=\(status)"
             )
-            DispatchQueue.main.async {
-                self?.isRunning = false
-            }
+            self?.isRunning = false
         }
 
         do {

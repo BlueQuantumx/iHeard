@@ -325,7 +325,7 @@ extension AudioCaptureEngine {
             description: "\(operation) failed with status \(status)"
         )
         logger.error("\(operation) failed: \(status)")
-        DispatchQueue.main.async { [weak self] in
+        Task { @MainActor [weak self] in
             self?.onError?(error)
         }
     }
