@@ -37,6 +37,8 @@ final class RecordingViewModel: ObservableObject {
 
     private var modelContext: ModelContext?
     private var displayElapsedTimer: Timer?
+    private let pendingFolderWatcher = PendingFolderWatcher()
+    private var watcherCancellable: AnyCancellable?
 
     private lazy var session: MonitorSession = {
         let s = MonitorSession { [weak self] info in
@@ -52,11 +54,20 @@ final class RecordingViewModel: ObservableObject {
     func setup(with modelContext: ModelContext) {
         self.modelContext = modelContext
         loadLibraries()
-        syncPendingRecordings()
+
+        if let library = currentLibrary, let dir = library.resolvedDirectoryURL() {
+            pendingFolderWatcher.startWatching(libraryDirectory: dir)
+        }
 
         if currentLibrary != nil {
             isSetupComplete = true
         }
+
+        watcherCancellable = pendingFolderWatcher.$fileStates
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] fileStates in
+                self?.reconcileRecordings(from: fileStates)
+            }
 
         _ = NowPlayingMonitor.shared.addInfoObserver { [weak self] info in
             self?.displayInfo = info
@@ -91,6 +102,8 @@ final class RecordingViewModel: ObservableObject {
         do {
             try session.setLibrary(identifier: library.id.uuidString, directoryURL: directoryURL)
             currentLibrary = library
+            pendingFolderWatcher.stopWatching()
+            pendingFolderWatcher.startWatching(libraryDirectory: directoryURL)
             updateSetupComplete()
         } catch {
             showError(message: "Failed to access library folder: \(error.localizedDescription)")
@@ -135,6 +148,7 @@ final class RecordingViewModel: ObservableObject {
         if currentLibrary?.id == library.id {
             currentLibrary = nil
             session.clearLibrary()
+            pendingFolderWatcher.stopWatching()
         }
         context.delete(library)
         try? context.save()
@@ -152,7 +166,7 @@ final class RecordingViewModel: ObservableObject {
         }
     }
 
-    private func syncPendingRecordings() {
+    private func reconcileRecordings(from fileStates: [PendingFileState]) {
         guard let context = modelContext else { return }
         let fileManager = FileManager.default
 
@@ -162,53 +176,56 @@ final class RecordingViewModel: ObservableObject {
         )
         let currentPending = (try? context.fetch(descriptor)) ?? []
 
-        var validatedRecords: [Recording] = []
+        var validPaths = Set<String>()
 
-        for record in currentPending {
-            if !record.filePath.isEmpty, fileManager.fileExists(atPath: record.filePath) {
-                validatedRecords.append(record)
+        for fileState in fileStates {
+            validPaths.insert(fileState.filePath)
+            let title = URL(fileURLWithPath: fileState.filePath).deletingPathExtension().lastPathComponent
+            let existing = currentPending.first { $0.filePath == fileState.filePath }
+            if let recording = existing {
+                recording.title = title
+                recording.fileSize = fileState.fileSize
             } else {
-                context.delete(record)
-                logger.info("syncPending: removed stale memory-only record: \(record.fileName)")
-            }
-        }
-
-        for library in libraries {
-            guard let libraryDir = library.resolvedDirectoryURL() else { continue }
-            let pendingDir = libraryDir.appendingPathComponent("Pending", isDirectory: true)
-            guard let fileURLs = try? fileManager.contentsOfDirectory(
-                at: pendingDir,
-                includingPropertiesForKeys: [.fileSizeKey],
-                options: [.skipsHiddenFiles]
-            ) else { continue }
-
-            for fileURL in fileURLs where fileURL.pathExtension == "m4a" {
-                let path = fileURL.path
-                if validatedRecords.contains(where: { $0.filePath == path }) { continue }
-
-                let resourceValues = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .creationDateKey])
                 let recording = Recording(
-                    title: fileURL.deletingPathExtension().lastPathComponent,
-                    libraryIdentifier: library.id.uuidString,
-                    fileName: fileURL.lastPathComponent,
-                    filePath: path,
+                    title: title,
+                    libraryIdentifier: currentLibrary?.id.uuidString,
+                    fileName: fileState.fileName,
+                    filePath: fileState.filePath,
                     duration: 0,
-                    fileSize: Int64(resourceValues?.fileSize ?? 0),
-                    startedAt: resourceValues?.creationDate ?? Date(),
+                    fileSize: fileState.fileSize,
+                    startedAt: fileState.creationDate,
                     isComplete: false,
                     passedRetention: false
                 )
-
                 context.insert(recording)
-                validatedRecords.append(recording)
-                logger.info("syncPending: created record for orphan file: \(fileURL.lastPathComponent)")
+                logger.info("reconcile: created record for \(fileState.fileName)")
             }
+        }
+
+        for record in currentPending where !validPaths.contains(record.filePath) && !record.filePath.isEmpty {
+            context.delete(record)
+            logger.info("reconcile: removed stale record for \(record.fileName)")
         }
 
         try? context.save()
 
-        recentRecordings = validatedRecords.map { recording in
-            RecentRecording(
+        recentRecordings = fileStates.compactMap { fileState -> RecentRecording? in
+            let descriptor = FetchDescriptor<Recording>()
+            guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.filePath == fileState.filePath }) else {
+                let title = URL(fileURLWithPath: fileState.filePath).deletingPathExtension().lastPathComponent
+                return RecentRecording(
+                    id: UUID(),
+                    persistentID: nil,
+                    title: title,
+                    artist: nil,
+                    album: nil,
+                    fileName: fileState.fileName,
+                    startedAt: fileState.creationDate,
+                    isConfirmed: false,
+                    passedRetention: false
+                )
+            }
+            return RecentRecording(
                 id: recording.id,
                 persistentID: recording.id,
                 title: recording.title,
@@ -287,7 +304,23 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func saveRecording(_ info: MonitorSession.RecordingCompletedInfo) {
-        if let context = modelContext {
+        guard let context = modelContext else { return }
+
+        let descriptor = FetchDescriptor<Recording>()
+        if let existing = (try? context.fetch(descriptor))?.first(where: { $0.filePath == info.filePath }) {
+            existing.title = info.title
+            existing.artist = info.artist
+            existing.album = info.album
+            existing.sourceAppName = info.sourceAppName
+            existing.libraryIdentifier = info.libraryIdentifier
+            existing.duration = info.duration
+            existing.fileSize = info.fileSize
+            existing.sampleRate = info.sampleRate
+            existing.channels = info.channels
+            existing.startedAt = info.startedAt
+            existing.passedRetention = info.passedRetention
+            try? context.save()
+        } else {
             let recording = Recording(
                 title: info.title,
                 artist: info.artist,
@@ -305,37 +338,8 @@ final class RecordingViewModel: ObservableObject {
                 isComplete: false,
                 passedRetention: info.passedRetention
             )
-
             context.insert(recording)
             try? context.save()
-
-            let recent = RecentRecording(
-                id: recording.id,
-                persistentID: recording.id,
-                title: info.title,
-                artist: info.artist,
-                album: info.album,
-                fileName: info.fileName,
-                startedAt: info.startedAt,
-                isConfirmed: false,
-                passedRetention: info.passedRetention
-            )
-
-            recentRecordings.insert(recent, at: 0)
-        } else {
-            let recent = RecentRecording(
-                id: UUID(),
-                persistentID: nil,
-                title: info.title,
-                artist: info.artist,
-                album: info.album,
-                fileName: info.fileName,
-                startedAt: info.startedAt,
-                isConfirmed: false,
-                passedRetention: info.passedRetention
-            )
-
-            recentRecordings.insert(recent, at: 0)
         }
     }
 
@@ -360,19 +364,6 @@ final class RecordingViewModel: ObservableObject {
         recording.filePath = newPath
         recording.isComplete = true
         try? context.save()
-
-        let updated = RecentRecording(
-            id: item.id,
-            persistentID: item.persistentID,
-            title: item.title,
-            artist: item.artist,
-            album: item.album,
-            fileName: item.fileName,
-            startedAt: item.startedAt,
-            isConfirmed: true,
-            passedRetention: item.passedRetention
-        )
-        recentRecordings[index] = updated
     }
 
     func discardRecording(id: UUID) {
@@ -391,8 +382,6 @@ final class RecordingViewModel: ObservableObject {
             context.delete(recording)
             try? context.save()
         }
-
-        recentRecordings.remove(at: index)
     }
 
     private func chooseLibraryDirectory(defaultName: String) -> URL? {
@@ -412,31 +401,14 @@ final class RecordingViewModel: ObservableObject {
     }
 
     func updateRecentRecording(id: UUID, title: String?, artist: String?, album: String?) {
-        guard let index = recentRecordings.firstIndex(where: { $0.id == id }) else { return }
+        guard let context = modelContext else { return }
 
-        let item = recentRecordings[index]
-        let updated = RecentRecording(
-            id: item.id,
-            persistentID: item.persistentID,
-            title: title,
-            artist: artist,
-            album: album,
-            fileName: item.fileName,
-            startedAt: item.startedAt,
-            isConfirmed: item.isConfirmed,
-            passedRetention: item.passedRetention
-        )
-
-        recentRecordings[index] = updated
-
-        if let context = modelContext, let persistent = item.persistentID {
-            let descriptor = FetchDescriptor<Recording>()
-            if let rec = (try? context.fetch(descriptor))?.first(where: { $0.id == persistent }) {
-                rec.title = title
-                rec.artist = artist
-                rec.album = album
-                try? context.save()
-            }
+        let descriptor = FetchDescriptor<Recording>()
+        if let rec = (try? context.fetch(descriptor))?.first(where: { $0.id == id }) {
+            rec.title = title
+            rec.artist = artist
+            rec.album = album
+            try? context.save()
         }
     }
 
