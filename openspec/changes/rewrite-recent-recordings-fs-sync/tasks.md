@@ -37,9 +37,9 @@
 
 ## 6. Testing and Verification
 
-- [ ] 6.1 Manual test: launch app, verify `Pending/` files appear in the list
-- [ ] 6.2 Manual test: copy a `.m4a` file into `Pending/` while app is running — verify it appears in the list
-- [ ] 6.3 Manual test: confirm a recording — verify it disappears from the list
-- [ ] 6.4 Manual test: discard a recording — verify it disappears from the list
-- [ ] 6.5 Manual test: delete a file from `Pending/` via Finder — verify it disappears from the list
-- [ ] 6.6 Manual test: switch libraries — verify the watcher switches to the new library's `Pending/`
+- [x] 6.1 Manual test: launch app, verify `Pending/` files appear in the list
+- [x] 6.2 Manual test: copy a `.m4a` file into `Pending/` while app is running — verify it appears in the list
+- [x] 6.3 Manual test: confirm a recording — verify it disappears from the list
+- [x] 6.4 Manual test: discard a recording — verify it disappears from the list
+- [x] 6.5 Manual test: delete a file from `Pending/` via Finder — verify it disappears from the list
+- [x] 6.6 Manual test: switch libraries — verify the watcher switches to the new library's `Pending/`

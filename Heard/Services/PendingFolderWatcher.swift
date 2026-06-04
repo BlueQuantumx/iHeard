@@ -110,37 +110,42 @@ final class PendingFolderWatcher: ObservableObject {
 
         guard let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] else { return }
 
-        var added: [String] = []
-        var removed: [String] = []
+        var needsFullScan = false
 
         for i in 0..<numEvents {
             let path = paths[i]
             let flags = eventFlags[i]
 
-            guard path.hasSuffix(".m4a") else { continue }
+            watcher.logger.debug("FSEvent: path=\(path), flags=\(flags)")
 
+            let mustScan = flags & UInt32(kFSEventStreamEventFlagMustScanSubDirs) != 0
             let isCreated = flags & UInt32(kFSEventStreamEventFlagItemCreated) != 0
             let isRemoved = flags & UInt32(kFSEventStreamEventFlagItemRemoved) != 0
             let isRenamed = flags & UInt32(kFSEventStreamEventFlagItemRenamed) != 0
-            let mustScan = flags & UInt32(kFSEventStreamEventFlagMustScanSubDirs) != 0
+            let isModified = flags & UInt32(kFSEventStreamEventFlagItemModified) != 0
+            let isInodeMetaMod = flags & UInt32(kFSEventStreamEventFlagItemInodeMetaMod) != 0
 
             if mustScan {
-                Task { @MainActor in
-                    watcher.rescanAll()
-                }
-                return
+                needsFullScan = true
+                break
             }
 
-            if isRemoved || isRenamed {
-                removed.append(path)
-            } else if isCreated {
-                added.append(path)
+            if path.hasSuffix(".m4a") && (isCreated || isRemoved || isRenamed || isModified || isInodeMetaMod) {
+                watcher.logger.info("FSEvent file change: \(path) flags=\(flags)")
+                needsFullScan = true
+                break
+            }
+
+            if !path.hasSuffix(".m4a") {
+                watcher.logger.info("FSEvent dir change: \(path) flags=\(flags)")
+                needsFullScan = true
+                break
             }
         }
 
-        if !removed.isEmpty || !added.isEmpty {
+        if needsFullScan {
             Task { @MainActor in
-                watcher.applyChanges(added: added, removed: removed)
+                watcher.rescanAll()
             }
         }
     }
