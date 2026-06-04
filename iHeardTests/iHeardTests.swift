@@ -1,15 +1,15 @@
 //
-//  HeardTests.swift
-//  HeardTests
+//  iHeardTests.swift
+//  iHeardTests
 //
 //  Created by 周陆延 on 2026/5/8.
 //
 
 import Foundation
 import Testing
-@testable import Heard
+@testable import iHeard
 
-struct HeardTests {
+struct iHeardTests {
 
     @Test func estimatedElapsedTimeUsesTimestampOffset() {
         let timestamp = Date(timeIntervalSince1970: 1_000)

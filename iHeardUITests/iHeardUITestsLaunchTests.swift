@@ -1,13 +1,13 @@
 //
-//  HeardUITestsLaunchTests.swift
-//  HeardUITests
+//  iHeardUITestsLaunchTests.swift
+//  iHeardUITests
 //
 //  Created by 周陆延 on 2026/5/8.
 //
 
 import XCTest
 
-final class HeardUITestsLaunchTests: XCTestCase {
+final class iHeardUITestsLaunchTests: XCTestCase {
 
     override class var runsForEachTargetApplicationUIConfiguration: Bool {
         true

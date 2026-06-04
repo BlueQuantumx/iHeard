@@ -1,4 +1,4 @@
-# Heard
+# iHeard
 
 macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音频文件，根据当前播放信息自动切分与命名。
 
@@ -20,11 +20,11 @@ macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音�
 
 ## 使用说明
 
-1. 启动 Heard
+1. 启动 iHeard
 2. 在 Settings 中选择录音输出文件夹
 3. 点击 **Start Recording**，授权系统音频录制权限
 4. 播放音乐（Apple Music / Spotify / 浏览器等）
-5. Heard 自动检测曲目切换，生成独立无损文件
+5. iHeard 自动检测曲目切换，生成独立无损文件
 6. 点击 **Stop Recording** 结束
 
 ## 技术架构
@@ -41,14 +41,14 @@ macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音�
 ## 项目结构
 
 ```
-Heard/
+iHeard/
 ├── Models/           数据模型
 ├── Services/         核心服务（捕获/编码/监听/会话）
 ├── ViewModels/       UI 状态管理
 ├── Views/            SwiftUI 界面
 ├── Utilities/        工具类（文件名生成/去重存储）
-├── HeardApp.swift    App 入口
-├── Heard.entitlements 沙箱权限
+├── iHeardApp.swift    App 入口
+├── iHeard.entitlements 沙箱权限
 Vendor/
 ├── mediaremote-adapter.pl  播放信息适配器
 ├── MediaRemoteAdapter.framework
@@ -59,8 +59,8 @@ docs/
 ## 构建
 
 ```bash
-xcodebuild -project Heard.xcodeproj -scheme Heard -configuration Debug build
-open ~/Library/Developer/Xcode/DerivedData/Heard-*/Build/Products/Debug/Heard.app
+xcodebuild -project iHeard.xcodeproj -scheme iHeard -configuration Debug build
+open ~/Library/Developer/Xcode/DerivedData/iHeard-*/Build/Products/Debug/iHeard.app
 ```
 
 ## 许可

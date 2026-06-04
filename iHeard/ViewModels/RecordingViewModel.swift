@@ -6,7 +6,7 @@ import OSLog
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
-    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "ViewModel")
+    private let logger = Logger(subsystem: "top.zeluyix.iHeard", category: "ViewModel")
     struct RecentRecording: Identifiable, Equatable {
         let id: UUID
         let persistentID: UUID?

@@ -3,9 +3,9 @@ import SwiftData
 import SwiftUI
 
 @main
-struct HeardApp: App {
+struct iHeardApp: App {
     private static let logger = Logger(
-        subsystem: "top.zeluyix.Heard",
+        subsystem: "top.zeluyix.iHeard",
         category: "App"
     )
 

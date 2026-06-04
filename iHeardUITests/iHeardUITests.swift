@@ -1,13 +1,13 @@
 //
-//  HeardUITests.swift
-//  HeardUITests
+//  iHeardUITests.swift
+//  iHeardUITests
 //
 //  Created by 周陆延 on 2026/5/8.
 //
 
 import XCTest
 
-final class HeardUITests: XCTestCase {
+final class iHeardUITests: XCTestCase {
 
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.

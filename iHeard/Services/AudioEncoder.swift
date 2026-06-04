@@ -5,7 +5,7 @@ import OSLog
 
 final class AudioEncoder {
     private let logger = Logger(
-        subsystem: "top.zeluyix.Heard",
+        subsystem: "top.zeluyix.iHeard",
         category: "Encoder"
     )
 

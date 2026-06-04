@@ -1,6 +1,6 @@
 ## Context
 
-Heard is a macOS app that captures system audio and saves lossless ALAC recordings. Completed tracks land in `<library>/Pending/` as `.m4a` files. The "Recent Recordings" UI list currently works by:
+iHeard is a macOS app that captures system audio and saves lossless ALAC recordings. Completed tracks land in `<library>/Pending/` as `.m4a` files. The "Recent Recordings" UI list currently works by:
 
 1. Scanning `Pending/` once at app launch (`syncPendingRecordings()`)
 2. Imperatively inserting/removing items from an in-memory `[RecentRecording]` array when the user confirms, discards, or when a new recording finishes

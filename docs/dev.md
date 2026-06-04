@@ -1,11 +1,11 @@
-# Heard 开发指南
+# iHeard 开发指南
 
 ## 项目结构
 
 ```
-Heard/
-├── HeardApp.swift                          App 入口，SwiftData 初始化
-├── Heard.entitlements                      沙箱权限（读写用户选定文件）
+iHeard/
+├── iHeardApp.swift                          App 入口，SwiftData 初始化
+├── iHeard.entitlements                      沙箱权限（读写用户选定文件）
 │
 ├── Models/
 │   ├── Recording.swift                     SwiftData 模型，录音记录持久化
@@ -139,24 +139,24 @@ cd /tmp/ma && mkdir build && cd build
 cmake .. && cmake --build .
 
 # 2. 拷贝到 Vendor/
-cp -R build/MediaRemoteAdapter.framework /path/to/Heard/Vendor/
-cp bin/mediaremote-adapter.pl /path/to/Heard/Vendor/
+cp -R build/MediaRemoteAdapter.framework /path/to/iHeard/Vendor/
+cp bin/mediaremote-adapter.pl /path/to/iHeard/Vendor/
 
 # 3. 构建 App
-xcodebuild -project Heard.xcodeproj -scheme Heard -configuration Debug build
+xcodebuild -project iHeard.xcodeproj -scheme iHeard -configuration Debug build
 ```
 
 ### 构建配置要点
 
 -   `ENABLE_USER_SCRIPT_SANDBOXING = NO`（允许脚本阶段拷贝 framework）
--   `CODE_SIGN_ENTITLEMENTS = Heard/Heard.entitlements`
+-   `CODE_SIGN_ENTITLEMENTS = iHeard/iHeard.entitlements`
 -   `ENABLE_USER_SELECTED_FILES = readwrite`（允许写入用户选定文件夹）
 -   `INFOPLIST_KEY_NSAudioCaptureUsageDescription`（系统音频录制权限说明）
 
 ### 关键日志标签
 
 ```
-top.zeluyix.Heard:
+top.zeluyix.iHeard:
   ├── NowPlaying  — mediaremote-adapter 流解析
   ├── Capture     — Core Audio tap 状态
   ├── Encoder     — ALAC 编码
@@ -164,7 +164,7 @@ top.zeluyix.Heard:
   └── RecordedTracks — 去重存储
 ```
 
-在 Console.app 中按 `subsystem:top.zeluyix.Heard` 过滤。
+在 Console.app 中按 `subsystem:top.zeluyix.iHeard` 过滤。
 
 ### 调试技巧
 
@@ -174,7 +174,7 @@ top.zeluyix.Heard:
    ```
    应输出当前播放曲目的 JSON。
 
-2. **音频流启动失败** — 检查系统设置 → 隐私与安全性 → 屏幕与系统音频录制，确认 Heard 已授权。
+2. **音频流启动失败** — 检查系统设置 → 隐私与安全性 → 屏幕与系统音频录制，确认 iHeard 已授权。
 
 3. **ALAC 编码错误** — 确保 `AVEncoderBitDepthHintKey` 已设置。
 

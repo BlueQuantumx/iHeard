@@ -11,14 +11,14 @@ struct PendingFileState: Equatable {
 
 @MainActor
 final class PendingFolderWatcher: ObservableObject {
-    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "PendingFolderWatcher")
+    private let logger = Logger(subsystem: "top.zeluyix.iHeard", category: "PendingFolderWatcher")
 
     @Published var fileStates: [PendingFileState] = []
 
     private var eventStream: FSEventStreamRef?
     private var contextPointer: UnsafeMutablePointer<FSEventStreamContext>?
     private var accessedURL: URL?
-    private let queue = DispatchQueue(label: "top.zeluyix.Heard.PendingFolderWatcher", qos: .utility)
+    private let queue = DispatchQueue(label: "top.zeluyix.iHeard.PendingFolderWatcher", qos: .utility)
 
     func startWatching(libraryDirectory: URL) {
         stopWatching()

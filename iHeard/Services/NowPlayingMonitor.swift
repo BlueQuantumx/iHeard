@@ -45,7 +45,7 @@ final class NowPlayingMonitor {
     static let shared = NowPlayingMonitor()
 
     private let logger = Logger(
-        subsystem: "top.zeluyix.Heard",
+        subsystem: "top.zeluyix.iHeard",
         category: "NowPlaying"
     )
 

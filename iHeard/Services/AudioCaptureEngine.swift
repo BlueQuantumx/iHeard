@@ -5,7 +5,7 @@ import OSLog
 
 final class AudioCaptureEngine: NSObject {
     private let logger = Logger(
-        subsystem: "top.zeluyix.Heard",
+        subsystem: "top.zeluyix.iHeard",
         category: "Capture"
     )
 
@@ -17,7 +17,7 @@ final class AudioCaptureEngine: NSObject {
     private var audioFormatDescription: CMAudioFormatDescription?
 
     private let sampleQueue = DispatchQueue(
-        label: "top.zeluyix.Heard.capture",
+        label: "top.zeluyix.iHeard.capture",
         qos: .userInitiated
     )
 
@@ -66,7 +66,7 @@ extension AudioCaptureEngine {
     fileprivate func createTap() throws {
         let tapDescription = CATapDescription(
             stereoGlobalTapButExcludeProcesses: [])
-        tapDescription.name = "Heard System Audio"
+        tapDescription.name = "iHeard System Audio"
         tapDescription.isPrivate = true
         tapDescription.muteBehavior = .unmuted
 
@@ -84,9 +84,9 @@ extension AudioCaptureEngine {
 
     fileprivate func createAggregateDevice(tapUID: String) throws {
         let aggregateDescription: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Heard Audio Capture",
+            kAudioAggregateDeviceNameKey: "iHeard Audio Capture",
             kAudioAggregateDeviceUIDKey:
-                "top.zeluyix.Heard.capture.\(UUID().uuidString)",
+                "top.zeluyix.iHeard.capture.\(UUID().uuidString)",
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceTapAutoStartKey: true,
             kAudioAggregateDeviceTapListKey: [

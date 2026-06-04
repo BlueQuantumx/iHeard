@@ -12,37 +12,37 @@
 			containerPortal = 3912D1AC2FADDDFD0004C383 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 3912D1B32FADDDFD0004C383;
-			remoteInfo = Heard;
+			remoteInfo = iHeard;
 		};
 		3912D1CE2FADDDFE0004C383 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 3912D1AC2FADDDFD0004C383 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 3912D1B32FADDDFD0004C383;
-			remoteInfo = Heard;
+			remoteInfo = iHeard;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		3912D1B42FADDDFD0004C383 /* Heard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Heard.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		3912D1C32FADDDFE0004C383 /* HeardTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HeardTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		3912D1CD2FADDDFE0004C383 /* HeardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HeardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3912D1B42FADDDFD0004C383 /* iHeard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iHeard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3912D1C32FADDDFE0004C383 /* iHeardTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iHeardTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3912D1CD2FADDDFE0004C383 /* iHeardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iHeardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		3912D1B62FADDDFD0004C383 /* Heard */ = {
+		3912D1B62FADDDFD0004C383 /* iHeard */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Heard;
+			path = iHeard;
 			sourceTree = "<group>";
 		};
-		3912D1C62FADDDFE0004C383 /* HeardTests */ = {
+		3912D1C62FADDDFE0004C383 /* iHeardTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = HeardTests;
+			path = iHeardTests;
 			sourceTree = "<group>";
 		};
-		3912D1D02FADDDFE0004C383 /* HeardUITests */ = {
+		3912D1D02FADDDFE0004C383 /* iHeardUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = HeardUITests;
+			path = iHeardUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -75,9 +75,9 @@
 		3912D1AB2FADDDFD0004C383 = {
 			isa = PBXGroup;
 			children = (
-				3912D1B62FADDDFD0004C383 /* Heard */,
-				3912D1C62FADDDFE0004C383 /* HeardTests */,
-				3912D1D02FADDDFE0004C383 /* HeardUITests */,
+				3912D1B62FADDDFD0004C383 /* iHeard */,
+				3912D1C62FADDDFE0004C383 /* iHeardTests */,
+				3912D1D02FADDDFE0004C383 /* iHeardUITests */,
 				3912D1B52FADDDFD0004C383 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -85,9 +85,9 @@
 		3912D1B52FADDDFD0004C383 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				3912D1B42FADDDFD0004C383 /* Heard.app */,
-				3912D1C32FADDDFE0004C383 /* HeardTests.xctest */,
-				3912D1CD2FADDDFE0004C383 /* HeardUITests.xctest */,
+				3912D1B42FADDDFD0004C383 /* iHeard.app */,
+				3912D1C32FADDDFE0004C383 /* iHeardTests.xctest */,
+				3912D1CD2FADDDFE0004C383 /* iHeardUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -95,9 +95,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		3912D1B32FADDDFD0004C383 /* Heard */ = {
+		3912D1B32FADDDFD0004C383 /* iHeard */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 3912D1D72FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "Heard" */;
+			buildConfigurationList = 3912D1D72FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "iHeard" */;
 			buildPhases = (
 				3912D1B02FADDDFD0004C383 /* Sources */,
 				3912D1B12FADDDFD0004C383 /* Frameworks */,
@@ -109,18 +109,18 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				3912D1B62FADDDFD0004C383 /* Heard */,
+				3912D1B62FADDDFD0004C383 /* iHeard */,
 			);
-			name = Heard;
+			name = iHeard;
 			packageProductDependencies = (
 			);
-			productName = Heard;
-			productReference = 3912D1B42FADDDFD0004C383 /* Heard.app */;
+			productName = iHeard;
+			productReference = 3912D1B42FADDDFD0004C383 /* iHeard.app */;
 			productType = "com.apple.product-type.application";
 		};
-		3912D1C22FADDDFE0004C383 /* HeardTests */ = {
+		3912D1C22FADDDFE0004C383 /* iHeardTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 3912D1DA2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "HeardTests" */;
+			buildConfigurationList = 3912D1DA2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "iHeardTests" */;
 			buildPhases = (
 				3912D1BF2FADDDFE0004C383 /* Sources */,
 				3912D1C02FADDDFE0004C383 /* Frameworks */,
@@ -132,18 +132,18 @@
 				3912D1C52FADDDFE0004C383 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				3912D1C62FADDDFE0004C383 /* HeardTests */,
+				3912D1C62FADDDFE0004C383 /* iHeardTests */,
 			);
-			name = HeardTests;
+			name = iHeardTests;
 			packageProductDependencies = (
 			);
-			productName = HeardTests;
-			productReference = 3912D1C32FADDDFE0004C383 /* HeardTests.xctest */;
+			productName = iHeardTests;
+			productReference = 3912D1C32FADDDFE0004C383 /* iHeardTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		3912D1CC2FADDDFE0004C383 /* HeardUITests */ = {
+		3912D1CC2FADDDFE0004C383 /* iHeardUITests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 3912D1DD2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "HeardUITests" */;
+			buildConfigurationList = 3912D1DD2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "iHeardUITests" */;
 			buildPhases = (
 				3912D1C92FADDDFE0004C383 /* Sources */,
 				3912D1CA2FADDDFE0004C383 /* Frameworks */,
@@ -155,13 +155,13 @@
 				3912D1CF2FADDDFE0004C383 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				3912D1D02FADDDFE0004C383 /* HeardUITests */,
+				3912D1D02FADDDFE0004C383 /* iHeardUITests */,
 			);
-			name = HeardUITests;
+			name = iHeardUITests;
 			packageProductDependencies = (
 			);
-			productName = HeardUITests;
-			productReference = 3912D1CD2FADDDFE0004C383 /* HeardUITests.xctest */;
+			productName = iHeardUITests;
+			productReference = 3912D1CD2FADDDFE0004C383 /* iHeardUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
@@ -187,7 +187,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 3912D1AF2FADDDFD0004C383 /* Build configuration list for PBXProject "Heard" */;
+			buildConfigurationList = 3912D1AF2FADDDFD0004C383 /* Build configuration list for PBXProject "iHeard" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -201,9 +201,9 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				3912D1B32FADDDFD0004C383 /* Heard */,
-				3912D1C22FADDDFE0004C383 /* HeardTests */,
-				3912D1CC2FADDDFE0004C383 /* HeardUITests */,
+				3912D1B32FADDDFD0004C383 /* iHeard */,
+				3912D1C22FADDDFE0004C383 /* iHeardTests */,
+				3912D1CC2FADDDFE0004C383 /* iHeardUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -284,12 +284,12 @@
 /* Begin PBXTargetDependency section */
 		3912D1C52FADDDFE0004C383 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 3912D1B32FADDDFD0004C383 /* Heard */;
+			target = 3912D1B32FADDDFD0004C383 /* iHeard */;
 			targetProxy = 3912D1C42FADDDFE0004C383 /* PBXContainerItemProxy */;
 		};
 		3912D1CF2FADDDFE0004C383 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 3912D1B32FADDDFD0004C383 /* Heard */;
+			target = 3912D1B32FADDDFD0004C383 /* iHeard */;
 			targetProxy = 3912D1CE2FADDDFE0004C383 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -425,7 +425,7 @@
 				APPINTENTS_METADATA_EXTRACTION = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Heard/Heard.entitlements;
+				CODE_SIGN_ENTITLEMENTS = iHeard/iHeard.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -433,19 +433,30 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 79R993HZB7;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_FILE_ACCESS_MUSIC_FOLDER = readwrite;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "Heard needs to capture system audio to record music tracks.";
+				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "iHeard needs to capture system audio to record music tracks.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.Heard;
+				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.iHeard;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -463,7 +474,7 @@
 				APPINTENTS_METADATA_EXTRACTION = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Heard/Heard.entitlements;
+				CODE_SIGN_ENTITLEMENTS = iHeard/iHeard.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -471,19 +482,30 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 79R993HZB7;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_FILE_ACCESS_MUSIC_FOLDER = readwrite;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				FRAMEWORK_SEARCH_PATHS = "$(inherited)";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "Heard needs to capture system audio to record music tracks.";
+				INFOPLIST_KEY_NSAudioCaptureUsageDescription = "iHeard needs to capture system audio to record music tracks.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.Heard;
+				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.iHeard;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -506,14 +528,14 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.HeardTests;
+				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.iHeardTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Heard.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Heard";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/iHeard.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/iHeard";
 			};
 			name = Debug;
 		};
@@ -528,14 +550,14 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.HeardTests;
+				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.iHeardTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Heard.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Heard";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/iHeard.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/iHeard";
 			};
 			name = Release;
 		};
@@ -548,14 +570,14 @@
 				DEVELOPMENT_TEAM = 79R993HZB7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.HeardUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.iHeardUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = Heard;
+				TEST_TARGET_NAME = iHeard;
 			};
 			name = Debug;
 		};
@@ -568,21 +590,21 @@
 				DEVELOPMENT_TEAM = 79R993HZB7;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.HeardUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = top.zeluyix.iHeardUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TEST_TARGET_NAME = Heard;
+				TEST_TARGET_NAME = iHeard;
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		3912D1AF2FADDDFD0004C383 /* Build configuration list for PBXProject "Heard" */ = {
+		3912D1AF2FADDDFD0004C383 /* Build configuration list for PBXProject "iHeard" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				3912D1D52FADDDFE0004C383 /* Debug */,
@@ -591,7 +613,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		3912D1D72FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "Heard" */ = {
+		3912D1D72FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "iHeard" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				3912D1D82FADDDFE0004C383 /* Debug */,
@@ -600,7 +622,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		3912D1DA2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "HeardTests" */ = {
+		3912D1DA2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "iHeardTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				3912D1DB2FADDDFE0004C383 /* Debug */,
@@ -609,7 +631,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		3912D1DD2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "HeardUITests" */ = {
+		3912D1DD2FADDDFE0004C383 /* Build configuration list for PBXNativeTarget "iHeardUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				3912D1DE2FADDDFE0004C383 /* Debug */,

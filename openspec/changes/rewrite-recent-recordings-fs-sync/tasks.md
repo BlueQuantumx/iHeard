@@ -1,6 +1,6 @@
 ## 1. PendingFolderWatcher Service
 
-- [x] 1.1 Create `Heard/Services/PendingFolderWatcher.swift` with a `@MainActor` class that has a `@Published var fileStates: [PendingFileState]` array
+- [x] 1.1 Create `iHeard/Services/PendingFolderWatcher.swift` with a `@MainActor` class that has a `@Published var fileStates: [PendingFileState]` array
 - [x] 1.2 Define the `PendingFileState` struct: `fileName: String`, `filePath: String`, `creationDate: Date`, `fileSize: Int64`
 - [x] 1.3 Implement `startWatching(libraryDirectory: URL)` — ensure `Pending/` directory exists, create `FSEventStream` with `kFSEventStreamCreateFlagFileEvents` and latency ~0.1s
 - [x] 1.4 Implement `stopWatching()` — call `FSEventStreamStop`, `FSEventStreamInvalidate`, `FSEventStreamRelease`, and `stopAccessingSecurityScopedResource()`

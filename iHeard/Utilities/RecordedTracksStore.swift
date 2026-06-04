@@ -12,7 +12,7 @@ struct RecordedTrack: Codable, Identifiable {
 }
 
 final class RecordedTracksStore {
-    private let logger = Logger(subsystem: "top.zeluyix.Heard", category: "RecordedTracks")
+    private let logger = Logger(subsystem: "top.zeluyix.iHeard", category: "RecordedTracks")
     private let storeURL: URL
     private var tracks: [String: RecordedTrack] = [:]
 
