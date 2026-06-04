@@ -1,0 +1,57 @@
+## Purpose
+
+The Now Playing View displays current system audio playback information and recent recording activity on the Home screen, following Apple HIG card layout conventions.
+
+## Requirements
+
+### Requirement: Now Playing card displays current system audio info
+The Home view SHALL display a prominent Now Playing card when system audio is detected. The card SHALL show: artwork placeholder, track title, artist name, album name, playback progress bar with elapsed/remaining time, and source application name. All text SHALL be in English.
+
+#### Scenario: Audio is playing from an app
+- **WHEN** system audio is detected with title "Bohemian Rhapsody", artist "Queen", album "A Night at the Opera", duration 354s, elapsed 120s, from "Music" app
+- **THEN** the Now Playing card SHALL display the title, artist, album, a progress bar at ~34%, elapsed time "2:00", remaining time "-3:54", and source app "Music"
+
+#### Scenario: Audio info has missing fields
+- **WHEN** system audio is detected with title "Unknown Track" but no artist or album
+- **THEN** the card SHALL display the title and omit the artist and album fields without showing placeholder text
+
+#### Scenario: No audio is detected
+- **WHEN** no system audio is playing or no metadata is available
+- **THEN** the Home view SHALL display an empty state with a music note icon, "No Music Playing" headline, and descriptive subtitle "Play audio from any app to see now-playing information here."
+
+### Requirement: Now Playing card follows Apple HIG visual design
+The Now Playing card SHALL use `.regularMaterial` background with rounded corners (16pt radius), centered layout with max width 480pt, and proper spacing following Apple's card design patterns. The artwork placeholder SHALL be a 120×120pt rounded rectangle with a gradient fill and music note SF Symbol.
+
+#### Scenario: Card renders with material background
+- **WHEN** the Now Playing card is displayed
+- **THEN** it SHALL have a `.regularMaterial` background, 16pt corner radius, 40pt internal padding, and be centered horizontally with max width 480pt
+
+#### Scenario: Artwork placeholder renders
+- **WHEN** no artwork is available for the current track
+- **THEN** a 120×120pt rounded rectangle SHALL be displayed with a purple-to-blue gradient and a white `music.note` SF Symbol centered inside
+
+### Requirement: Recent Recordings section on Home view
+The Home view SHALL display a "Recent Recordings" section below the Now Playing card. Each recent recording SHALL show title, artist, date, and confirmation status. Unconfirmed recordings SHALL have confirm (checkmark) and discard (xmark) action buttons. Tapping a recording SHALL select it for the Inspector panel.
+
+#### Scenario: Recent recordings are displayed
+- **WHEN** there are 3 pending recordings in the library's Pending folder
+- **THEN** the Recent Recordings section SHALL list all 3 recordings with title, artist (if available), and date
+
+#### Scenario: User confirms a recording
+- **WHEN** the user taps the checkmark button on an unconfirmed recording
+- **THEN** the recording SHALL be moved from Pending to the album directory and marked as complete
+
+#### Scenario: User discards a recording
+- **WHEN** the user taps the xmark button on an unconfirmed recording
+- **THEN** the recording file SHALL be deleted and the entry removed from the list
+
+#### Scenario: User selects a recording for Inspector
+- **WHEN** the user taps on a recording row in the Recent Recordings section
+- **THEN** the Inspector panel SHALL display that recording's metadata
+
+### Requirement: Recent Recordings empty state
+When there are no recent recordings, the section SHALL display a `ContentUnavailableView` or equivalent empty state with an appropriate SF Symbol and descriptive text.
+
+#### Scenario: No recent recordings
+- **WHEN** the Pending folder is empty and there are no recent recordings
+- **THEN** the section SHALL display an empty state with text "No Recent Recordings" and subtitle "Captured audio will appear here."
