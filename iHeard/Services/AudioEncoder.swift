@@ -96,22 +96,11 @@ final class AudioEncoder {
 
         input.markAsFinished()
 
-        nonisolated(unsafe) let w = writer
-        let finishResult = await withCheckedContinuation {
-            (continuation: CheckedContinuation<Error?, Never>) in
-            w.finishWriting {
-                continuation.resume(returning: w.error)
-            }
-        }
+        await writer.finishWriting()
 
         assetWriter = nil
         audioInput = nil
         isOpen = false
-
-        if let error = finishResult {
-            logger.error("Finish writing failed: \(error.localizedDescription)")
-            throw error
-        }
 
         logger.info("Encoder closed: \(self.totalFramesWritten) frames")
     }
