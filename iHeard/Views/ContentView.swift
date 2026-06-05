@@ -1,5 +1,5 @@
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
@@ -52,20 +52,46 @@ struct ContentView: View {
         .navigationTitle("iHeard")
         .navigationSplitViewStyle(.prominentDetail)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                ToolbarControls(monitoringVM: monitoringVM, libraryVM: libraryVM)
+            if libraryVM.isSetupComplete {
+                ToolbarItem(placement: .primaryAction) {
+                    MonitoringToolbarButton(
+                        monitoringVM: monitoringVM,
+                        libraryVM: libraryVM
+                    )
+                }
+                ToolbarItem(placement: .automatic) {
+                    LibraryToolbarPicker(libraryVM: libraryVM)
+                }
+                ToolbarItem(placement: .automatic) {
+                    OpenLibraryFolderButton(libraryVM: libraryVM)
+                }
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    CreateLibraryButton(libraryVM: libraryVM)
+                }
             }
         }
         .onAppear {
             setupViewModels()
         }
-        .alert("Error", isPresented: .init(
-            get: { monitoringVM.showError || libraryVM.showError },
-            set: { if !$0 { monitoringVM.showError = false; libraryVM.showError = false } }
-        )) {
+        .alert(
+            "Error",
+            isPresented: .init(
+                get: { monitoringVM.showError || libraryVM.showError },
+                set: {
+                    if !$0 {
+                        monitoringVM.showError = false
+                        libraryVM.showError = false
+                    }
+                }
+            )
+        ) {
             Button("OK") {}
         } message: {
-            Text(monitoringVM.errorMessage ?? libraryVM.errorMessage ?? "Unknown error")
+            Text(
+                monitoringVM.errorMessage ?? libraryVM.errorMessage
+                    ?? "Unknown error"
+            )
         }
     }
 
@@ -121,11 +147,19 @@ struct ContentView: View {
         }
 
         libraryVM.onFileStatesChanged = { [recordingStore] fileStates in
-            recordingStore.reconcileRecordings(from: fileStates, currentLibraryID: libraryVM.currentLibrary?.id.uuidString)
+            recordingStore.reconcileRecordings(
+                from: fileStates,
+                currentLibraryID: libraryVM.currentLibrary?.id.uuidString
+            )
         }
 
-        if let library = libraryVM.currentLibrary, let dir = library.resolvedDirectoryURL() {
-            try? monitoringVM.setLibrary(identifier: library.id.uuidString, directoryURL: dir)
+        if let library = libraryVM.currentLibrary,
+            let dir = library.resolvedDirectoryURL()
+        {
+            try? monitoringVM.setLibrary(
+                identifier: library.id.uuidString,
+                directoryURL: dir
+            )
         }
     }
 }
