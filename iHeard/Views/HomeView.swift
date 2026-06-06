@@ -227,7 +227,7 @@ struct HomeView: View {
                                         .foregroundStyle(.secondary)
                                 }
 
-                                if let artist = r.artist {
+                                if r.artist != nil {
                                     Text("·")
                                         .foregroundStyle(.tertiary)
                                         .font(.caption)

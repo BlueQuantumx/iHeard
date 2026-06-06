@@ -147,10 +147,12 @@ struct ContentView: View {
         }
 
         libraryVM.onFileStatesChanged = { [recordingStore] fileStates in
-            recordingStore.reconcileRecordings(
-                from: fileStates,
-                currentLibraryID: libraryVM.currentLibrary?.id.uuidString
-            )
+            Task { @MainActor in
+                await recordingStore.reconcileRecordings(
+                    from: fileStates,
+                    currentLibraryID: libraryVM.currentLibrary?.id.uuidString
+                )
+            }
         }
 
         if let library = libraryVM.currentLibrary,

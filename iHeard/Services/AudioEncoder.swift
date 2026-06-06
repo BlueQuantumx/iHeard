@@ -37,6 +37,7 @@ final class AudioEncoder {
 
     func setMetadata(_ items: [AVMetadataItem]) {
         metadataItems = items
+        logger.info("set metadata \(items)")
     }
 
     func write(_ sampleBuffer: CMSampleBuffer) throws {

@@ -168,7 +168,6 @@ final class RecordingViewModel: ObservableObject {
 
     private func reconcileRecordings(from fileStates: [PendingFileState]) {
         guard let context = modelContext else { return }
-        let fileManager = FileManager.default
 
         let descriptor = FetchDescriptor<Recording>(
             predicate: #Predicate { !$0.isComplete },

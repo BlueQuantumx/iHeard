@@ -62,8 +62,23 @@ final class MonitorSession: ObservableObject {
             if TrackRetentionPolicy.isFreshTrack(info) {
                 if tryStartNewTrack(info) {
                     let encoder = AudioEncoder(useMemoryBuffer: true)
-                    setupAudioEncoder(encoder)
-                    return .recording(info, encoder)
+                    encoder.setMetadata(
+                        makeMetadataItems(
+                            title: info.title,
+                            artist: info.artist,
+                            album: info.album
+                        )
+                    )
+                    do {
+                        try encoder.open()
+                        return .recording(info, encoder)
+                    } catch {
+                        logger.error(
+                            "Failed to open encoder: \(error.localizedDescription)"
+                        )
+                        errorInfo = .init(message: "Failed to start recording")
+                        return .waiting
+                    }
                 } else {
                     return .waiting
                 }
@@ -104,7 +119,6 @@ final class MonitorSession: ObservableObject {
     let captureEngine = AudioCaptureEngine()
 
     private var infoObserverToken: NowPlayingMonitor.ObserverToken?
-    private var currentEncoder: AudioEncoder?
     private var currentLibraryURL: URL?
     private var currentLibraryAccessURL: URL?
     private var recordedStore: RecordedTracksStore?
@@ -318,7 +332,6 @@ final class MonitorSession: ObservableObject {
             break
         }
         trackState = .waiting
-        currentEncoder = nil
 
         isMonitoring = false
         isRecordingTrack = false
@@ -351,25 +364,8 @@ final class MonitorSession: ObservableObject {
             album: info.album
         )
 
-        let encoder = AudioEncoder(useMemoryBuffer: true)
-        encoder.setMetadata(
-            makeMetadataItems(
-                title: info.title,
-                artist: info.artist,
-                album: info.album
-            )
-        )
-        do {
-            try encoder.open()
-            currentEncoder = encoder
-            currentFileName = fileName
-            logger.info("Fresh track (memory): \(fileName)")
-        } catch {
-            logger.error(
-                "Failed to open memory encoder: \(error.localizedDescription)"
-            )
-            errorInfo = .init(message: "Failed to start recording")
-        }
+        currentFileName = fileName
+        logger.info("Fresh track: \(fileName)")
         return true
     }
 
@@ -405,29 +401,19 @@ final class MonitorSession: ObservableObject {
         } else {
             try? await encoder.close()
         }
-        currentEncoder = nil
         previousTrackInfo = nil
     }
 
     private var sampleCount: Int64 = 0
 
-    private func setupAudioEncoder(_ encoder: AudioEncoder) {
-        currentEncoder = encoder
-        do { try encoder.open() } catch {
-            errorInfo = .init(
-                message: "Failed to open encoder: \(error.localizedDescription)"
-            )
-        }
-    }
-
     private func handleAudioSample(_ sampleBuffer: CMSampleBuffer) {
         self.sampleCount += 1
-        if self.sampleCount == 1 || self.sampleCount % 200 == 0 {
+        if self.sampleCount == 1 || self.sampleCount % 500 == 0 {
             logger.info(
                 "handleAudioSample: received \(self.sampleCount) samples"
             )
         }
-        guard let encoder = currentEncoder else {
+        guard case .recording(_, let encoder) = trackState, let encoder else {
             return
         }
         do {
@@ -483,6 +469,7 @@ final class MonitorSession: ObservableObject {
             let item = AVMutableMetadataItem()
             item.identifier = identifier
             item.value = value as NSString
+            item.extendedLanguageTag = "und"
             items.append(item)
         }
 

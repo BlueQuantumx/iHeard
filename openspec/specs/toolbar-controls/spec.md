@@ -1,23 +1,23 @@
 ## Purpose
 
-The Toolbar Controls provide three distinct, clearly separated controls: Start/Stop Monitoring button, Library picker, and Open Library Folder button, with a compact recording indicator during active capture.
+The Toolbar Controls provide three distinct, clearly separated controls: Start/Stop Monitoring button, Library picker, and Open Library Folder button. Recording state is displayed in the content area via MonitoringBannerView.
 
 ## Requirements
 
 ### Requirement: Start/Stop Monitoring button in toolbar
-The toolbar SHALL contain a dedicated Start/Stop Monitoring button. When monitoring is inactive, it SHALL display as a bordered prominent button with SF Symbol `record.circle` and label "Start Monitoring". When monitoring is active, it SHALL display as a bordered destructive button with SF Symbol `stop.circle.fill` and label "Stop".
+The toolbar SHALL contain a dedicated Start/Stop Monitoring button. When monitoring is inactive, it SHALL display with SF Symbol `record.circle` and label "Monitor". When monitoring is active, it SHALL display with SF Symbol `stop.circle.fill` (tinted red) and label "Stop". The button SHALL rely on macOS default toolbar styling (no explicit `.buttonStyle` override). The Stop state SHALL use `.tint(.red)` instead of a `.destructive` role.
 
 #### Scenario: Start monitoring
-- **WHEN** monitoring is not active and the user clicks the Start Monitoring button
-- **THEN** the audio capture engine SHALL start, the button SHALL change to "Stop" with destructive styling, and the monitoring status indicators SHALL appear
+- **WHEN** monitoring is not active and the user clicks the Monitor button
+- **THEN** the audio capture engine SHALL start, the button SHALL change to "Stop" with red-tinted icon, and the monitoring status indicators SHALL appear
 
 #### Scenario: Stop monitoring
 - **WHEN** monitoring is active and the user clicks the Stop button
-- **THEN** the audio capture engine SHALL stop, all recording state SHALL reset, and the button SHALL return to "Start Monitoring"
+- **THEN** the audio capture engine SHALL stop, all recording state SHALL reset, and the button SHALL return to "Monitor"
 
 #### Scenario: No library configured
 - **WHEN** no library is set up and the user sees the toolbar
-- **THEN** the Start Monitoring button SHALL be disabled and show a tooltip "Create a library first"
+- **THEN** the Monitor button SHALL be disabled and show a tooltip "Create a library first"
 
 ### Requirement: Library picker in toolbar
 The toolbar SHALL contain a Library picker using `Picker` with `.menu` style. It SHALL display the current library name with SF Symbol `books.vertical`. Selecting a different library SHALL switch the active library.
@@ -45,20 +45,13 @@ The toolbar SHALL contain an "Open Library Folder" button with SF Symbol `folder
 - **WHEN** no library is active and the user sees the Open Library Folder button
 - **THEN** the button SHALL be disabled
 
-### Requirement: Compact recording indicator in toolbar
-When a track is actively being recorded, the toolbar SHALL display a compact recording indicator showing: red pulsing dot, elapsed time (MM:SS monospaced), and current file name (truncated to 180pt max width). This indicator SHALL appear between the Start/Stop button and the Library picker.
+### Requirement: Toolbar follows native macOS style
+The toolbar SHALL use three independent `ToolbarItem`s: the Monitor/Stop button with `.primaryAction` placement, the Library picker with `.automatic` placement, and the Open Library Folder button with `.automatic` placement. No explicit `.buttonStyle` or `.controlSize` overrides SHALL be applied — macOS defaults SHALL determine toolbar button appearance.
 
-#### Scenario: Recording indicator during active recording
-- **WHEN** a track is being recorded with elapsed time 45s and file name "Queen - Bohemian Rhapsody.m4a"
-- **THEN** the toolbar SHALL show a red pulsing `record.circle.fill`, "00:45" in monospaced font, and "Queen - Bohemian Rhapsody.m4a" truncated if needed
-
-#### Scenario: Recording indicator hidden when not recording
-- **WHEN** no track is being recorded (monitoring idle or monitoring off)
-- **THEN** the compact recording indicator SHALL not be visible
-
-### Requirement: Toolbar follows unified compact style
-The window toolbar SHALL use `.unifiedCompact` style. All toolbar items SHALL use `.small` control size. Toolbar items SHALL be placed with `.primaryAction` placement for recording controls and `.automatic` for library/folder controls.
-
-#### Scenario: Toolbar renders with unified compact style
+#### Scenario: Toolbar renders with native spacing
 - **WHEN** the main window is displayed
-- **THEN** the toolbar SHALL use `.unifiedCompact` style with all controls visible in a single row
+- **THEN** the toolbar SHALL show three controls in a single row with native macOS toolbar spacing between item groups
+
+#### Scenario: Library controls are separated from action controls
+- **WHEN** the library picker and open-folder button are displayed
+- **THEN** they SHALL appear in a visually distinct group from the Monitor/Stop button
