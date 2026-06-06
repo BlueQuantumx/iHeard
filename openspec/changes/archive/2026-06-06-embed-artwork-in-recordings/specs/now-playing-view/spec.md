@@ -1,0 +1,35 @@
+## MODIFIED Requirements
+
+### Requirement: Now Playing card displays current system audio info
+The Home view SHALL display a prominent Now Playing card when system audio is detected. The card SHALL show: artwork image (or placeholder if unavailable), track title, artist name, album name, playback progress bar with elapsed/remaining time, and source application name. All text SHALL be in English.
+
+#### Scenario: Audio is playing from an app with artwork
+- **WHEN** system audio is detected with title "Bohemian Rhapsody", artist "Queen", album "A Night at the Opera", duration 354s, elapsed 120s, from "Music" app, and artwork data is available
+- **THEN** the Now Playing card SHALL display the artwork image, title, artist, album, a progress bar at ~34%, elapsed time "2:00", remaining time "-3:54", and source app "Music"
+
+#### Scenario: Audio is playing from an app without artwork
+- **WHEN** system audio is detected with title "Bohemian Rhapsody", artist "Queen", album "A Night at the Opera", duration 354s, elapsed 120s, from "Music" app, but no artwork data is available
+- **THEN** the Now Playing card SHALL display the gradient artwork placeholder, title, artist, album, a progress bar at ~34%, elapsed time "2:00", remaining time "-3:54", and source app "Music"
+
+#### Scenario: Audio info has missing fields
+- **WHEN** system audio is detected with title "Unknown Track" but no artist or album
+- **THEN** the card SHALL display the title and omit the artist and album fields without showing placeholder text
+
+#### Scenario: No audio is detected
+- **WHEN** no system audio is playing or no metadata is available
+- **THEN** the Home view SHALL display an empty state with a music note icon, "No Music Playing" headline, and descriptive subtitle "Play audio from any app to see now-playing information here."
+
+### Requirement: Now Playing card follows Apple HIG visual design
+The Now Playing card SHALL use `.regularMaterial` background with rounded corners (16pt radius), centered layout with max width 480pt, and proper spacing following Apple's card design patterns. The artwork area SHALL be a 120×120pt rounded rectangle. When artwork is available, it SHALL display the actual image. When artwork is unavailable, it SHALL display a gradient fill with a music note SF Symbol.
+
+#### Scenario: Card renders with material background
+- **WHEN** the Now Playing card is displayed
+- **THEN** it SHALL have a `.regularMaterial` background, 16pt corner radius, 40pt internal padding, and be centered horizontally with max width 480pt
+
+#### Scenario: Artwork renders when available
+- **WHEN** artwork data is present for the current track
+- **THEN** a 120×120pt rounded rectangle SHALL display the actual artwork image, clipped to the rounded rectangle bounds
+
+#### Scenario: Artwork placeholder renders when unavailable
+- **WHEN** no artwork is available for the current track
+- **THEN** a 120×120pt rounded rectangle SHALL be displayed with a purple-to-blue gradient and a white `music.note` SF Symbol centered inside

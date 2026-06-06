@@ -11,6 +11,8 @@ struct NowPlayingInfo {
     let isPlaying: Bool
     let contentItemIdentifier: String?
     let uniqueIdentifier: String?
+    let artworkData: Data?
+    let artworkMimeType: String?
     let timestamp: Date
 
     var trackIdentifier: String {
@@ -99,7 +101,6 @@ final class NowPlayingMonitor {
             perlScriptURL.path,
             frameworkURL.path,
             "stream",
-            "--no-artwork",
         ]
 
         let pipe = Pipe()
@@ -260,6 +261,8 @@ final class NowPlayingMonitor {
     }
 
     private func extractInfo(from dict: [String: Any]) -> NowPlayingInfo {
+        let artworkBase64 = dict["artworkData"] as? String
+        let artworkData = artworkBase64.flatMap { Data(base64Encoded: $0) }
         return NowPlayingInfo(
             bundleIdentifier: dict["bundleIdentifier"] as? String,
             title: dict["title"] as? String,
@@ -270,6 +273,8 @@ final class NowPlayingMonitor {
             isPlaying: (dict["playing"] as? Bool) ?? false,
             contentItemIdentifier: dict["contentItemIdentifier"] as? String,
             uniqueIdentifier: dict["uniqueIdentifier"] as? String,
+            artworkData: artworkData,
+            artworkMimeType: dict["artworkMimeType"] as? String,
             timestamp: extractTimestamp(from: dict)
         )
     }

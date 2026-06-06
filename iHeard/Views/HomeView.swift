@@ -24,7 +24,7 @@ struct HomeView: View {
 
     private func nowPlayingCard(_ info: NowPlayingInfo) -> some View {
         VStack(spacing: 24) {
-            artworkSection
+            artworkSection(info)
 
             VStack(spacing: 6) {
                 Text(info.title ?? "Unknown Title")
@@ -72,7 +72,7 @@ struct HomeView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private var artworkSection: some View {
+    private func artworkSection(_ info: NowPlayingInfo) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12)
                 .fill(
@@ -85,9 +85,18 @@ struct HomeView: View {
                 .frame(width: 120, height: 120)
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
 
-            Image(systemName: "music.note")
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(.white.opacity(0.85))
+            if let data = info.artworkData,
+               let nsImage = NSImage(data: data) {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 120, height: 120)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else {
+                Image(systemName: "music.note")
+                    .font(.system(size: 40, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+            }
         }
     }
 

@@ -66,7 +66,9 @@ final class MonitorSession: ObservableObject {
                         makeMetadataItems(
                             title: info.title,
                             artist: info.artist,
-                            album: info.album
+                            album: info.album,
+                            artworkData: info.artworkData,
+                            artworkMimeType: info.artworkMimeType
                         )
                     )
                     do {
@@ -98,6 +100,22 @@ final class MonitorSession: ObservableObject {
                 }
                 return transform(.waiting, info)
             }
+            // Same track still playing: update encoder metadata if artwork arrives
+            if let encoder = encoder,
+               let artworkData = info.artworkData,
+               recordingInfo.artworkData == nil
+            {
+                encoder.setMetadata(
+                    makeMetadataItems(
+                        title: info.title,
+                        artist: info.artist,
+                        album: info.album,
+                        artworkData: artworkData,
+                        artworkMimeType: info.artworkMimeType
+                    )
+                )
+            }
+            return .recording(info, encoder)
         }
         return state
     }
@@ -460,7 +478,9 @@ final class MonitorSession: ObservableObject {
     private func makeMetadataItems(
         title: String?,
         artist: String?,
-        album: String?
+        album: String?,
+        artworkData: Data? = nil,
+        artworkMimeType: String? = nil
     ) -> [AVMetadataItem] {
         var items: [AVMetadataItem] = []
 
@@ -476,6 +496,14 @@ final class MonitorSession: ObservableObject {
         add(.commonIdentifierTitle, value: title)
         add(.commonIdentifierArtist, value: artist)
         add(.commonIdentifierAlbumName, value: album)
+
+        if let artworkData, !artworkData.isEmpty {
+            let item = AVMutableMetadataItem()
+            item.identifier = .commonIdentifierArtwork
+            item.value = artworkData as NSData
+            item.extendedLanguageTag = "und"
+            items.append(item)
+        }
 
         return items
     }

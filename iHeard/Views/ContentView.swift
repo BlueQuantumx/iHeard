@@ -50,7 +50,6 @@ struct ContentView: View {
             )
         }
         .navigationTitle("iHeard")
-        .navigationSplitViewStyle(.prominentDetail)
         .toolbar {
             if libraryVM.isSetupComplete {
                 ToolbarItem(placement: .primaryAction) {
