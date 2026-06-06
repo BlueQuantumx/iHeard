@@ -2,8 +2,8 @@ schema: spec-driven
 context: |
   Tech stack: Swift, SwiftUI
   We use conventional commits
-  Domain: We are building a monitoring app for macOS that tracks system media info and audio data. We identify the media info to split the audio stream into segments and save them to files, with while defined metadata., 
-
+  Domain: We are building a monitoring app for macOS that tracks system media info and audio data. We identify the media info to split the audio stream into segments and save them to files, with while defined metadata.,
+  Remember to use swift-format to format your code.
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
 # Example:
