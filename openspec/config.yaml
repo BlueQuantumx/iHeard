@@ -1,13 +1,8 @@
 schema: spec-driven
-
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+context: |
+  Tech stack: Swift, SwiftUI
+  We use conventional commits
+  Domain: We are building a monitoring app for macOS that tracks system media info and audio data. We identify the media info to split the audio stream into segments and save them to files, with while defined metadata., 
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
