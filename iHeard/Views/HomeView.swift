@@ -6,6 +6,7 @@ struct HomeView: View {
     @ObservedObject var libraryVM: LibraryViewModel
     @ObservedObject var recordingStore: RecordingStore
     @Binding var selectedRecording: Recording?
+    @State private var showClearAllConfirm = false
 
     var body: some View {
         ScrollView {
@@ -188,6 +189,17 @@ struct HomeView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+
+                    Button {
+                        showClearAllConfirm = true
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Clear All")
+                    .help("Clear All")
                 }
             }
 
@@ -299,6 +311,22 @@ struct HomeView: View {
         .padding()
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .frame(maxWidth: 680)
+        .confirmationDialog(
+            "Clear all recent recordings?",
+            isPresented: $showClearAllConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Clear All", role: .destructive) {
+                recordingStore.clearAllRecentRecordings()
+                if let current = selectedRecording,
+                   recordingStore.fetchRecording(id: current.id) == nil {
+                    selectedRecording = nil
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will delete all pending recordings in the list. This action cannot be undone.")
+        }
     }
 
     private func selectRecentRecording(_ r: RecordingStore.RecentRecording) {

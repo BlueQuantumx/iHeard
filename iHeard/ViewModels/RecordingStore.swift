@@ -196,6 +196,14 @@ final class RecordingStore: ObservableObject {
         }
     }
 
+    func clearAllRecentRecordings() {
+        let ids = recentRecordings.map { $0.id }
+        logger.info("clearAllRecentRecordings: discarding \(ids.count) items")
+        for id in ids {
+            discardRecording(id: id)
+        }
+    }
+
     func saveMetadataWithReembedding(id: UUID, title: String?, artist: String?, album: String?) async throws {
         guard let context = modelContext else { return }
 
