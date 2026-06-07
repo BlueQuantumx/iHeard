@@ -52,17 +52,17 @@ struct ContentView: View {
         .navigationTitle("iHeard")
         .toolbar {
             if libraryVM.isSetupComplete {
-                ToolbarItem(placement: .primaryAction) {
-                    MonitoringToolbarButton(
-                        monitoringVM: monitoringVM,
-                        libraryVM: libraryVM
-                    )
-                }
                 ToolbarItem(placement: .automatic) {
                     LibraryToolbarPicker(libraryVM: libraryVM)
                 }
                 ToolbarItem(placement: .automatic) {
                     OpenLibraryFolderButton(libraryVM: libraryVM)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    MonitoringToolbarButton(
+                        monitoringVM: monitoringVM,
+                        libraryVM: libraryVM
+                    )
                 }
             } else {
                 ToolbarItem(placement: .primaryAction) {

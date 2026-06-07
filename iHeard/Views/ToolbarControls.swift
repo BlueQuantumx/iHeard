@@ -5,23 +5,26 @@ struct MonitoringToolbarButton: View {
     @ObservedObject var libraryVM: LibraryViewModel
 
     var body: some View {
-        if monitoringVM.isMonitoring {
-            Button {
-                monitoringVM.stopRecording()
-            } label: {
-                Label("Stop", systemImage: "stop.circle.fill")
+        Group {
+            if monitoringVM.isMonitoring {
+                Button {
+                    monitoringVM.stopRecording()
+                } label: {
+                    Label("Stop", systemImage: "stop.circle.fill")
+                }
+                .tint(.red)
+                .help("Stop monitoring")
+            } else {
+                Button {
+                    monitoringVM.startMonitoring()
+                } label: {
+                    Label("Monitor", systemImage: "record.circle")
+                }
+                .disabled(!libraryVM.isSetupComplete)
+                .help(libraryVM.isSetupComplete ? "Start monitoring audio" : "Create a library first")
             }
-            .tint(.red)
-            .help("Stop monitoring")
-        } else {
-            Button {
-                monitoringVM.startMonitoring()
-            } label: {
-                Label("Monitor", systemImage: "record.circle")
-            }
-            .disabled(!libraryVM.isSetupComplete)
-            .help(libraryVM.isSetupComplete ? "Start monitoring audio" : "Create a library first")
         }
+        .buttonStyle(.glassProminent)
     }
 }
 
