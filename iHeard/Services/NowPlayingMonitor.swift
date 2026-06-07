@@ -23,8 +23,7 @@ struct NowPlayingInfo {
     }
 
     // `elapsedTime` is the playback position at `timestamp`, not necessarily "now".
-    func estimatedElapsedTime(at referenceDate: Date = Date()) -> TimeInterval?
-    {
+    func estimatedElapsedTime(at referenceDate: Date = Date()) -> TimeInterval? {
         guard let elapsedTime else { return nil }
 
         let effectiveElapsed: TimeInterval
@@ -326,14 +325,14 @@ final class NowPlayingMonitor {
 
         let seconds: Double
         switch inferredTimestampUnit(for: raw, defaultUnit: defaultUnit) {
-        case .seconds:
-            seconds = raw
-        case .milliseconds:
-            seconds = raw / 1_000
-        case .microseconds:
-            seconds = raw / 1_000_000
-        case .nanoseconds:
-            seconds = raw / 1_000_000_000
+            case .seconds:
+                seconds = raw
+            case .milliseconds:
+                seconds = raw / 1_000
+            case .microseconds:
+                seconds = raw / 1_000_000
+            case .nanoseconds:
+                seconds = raw / 1_000_000_000
         }
 
         return Date(timeIntervalSince1970: seconds)
@@ -344,16 +343,16 @@ final class NowPlayingMonitor {
         defaultUnit: TimestampUnit
     ) -> TimestampUnit {
         switch raw {
-        case 100_000_000_000_000_000...:
-            return .nanoseconds
-        case 100_000_000_000_000...:
-            return .microseconds
-        case 100_000_000_000...:
-            return .milliseconds
-        case 1_000_000_000...:
-            return defaultUnit
-        default:
-            return defaultUnit
+            case 100_000_000_000_000_000...:
+                return .nanoseconds
+            case 100_000_000_000_000...:
+                return .microseconds
+            case 100_000_000_000...:
+                return .milliseconds
+            case 1_000_000_000...:
+                return defaultUnit
+            default:
+                return defaultUnit
         }
     }
 

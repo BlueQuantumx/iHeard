@@ -1,5 +1,5 @@
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
@@ -123,11 +123,16 @@ struct LibrariesSettingsView: View {
 
     private func libraryRow(_ library: MusicLibrary) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: library.id == libraryVM.currentLibrary?.id
-                  ? "checkmark.circle.fill"
-                  : "circle")
-                .foregroundStyle(library.id == libraryVM.currentLibrary?.id ? Color.accentColor : Color.secondary.opacity(0.3))
-                .font(.body)
+            Image(
+                systemName: library.id == libraryVM.currentLibrary?.id
+                    ? "checkmark.circle.fill"
+                    : "circle"
+            )
+            .foregroundStyle(
+                library.id == libraryVM.currentLibrary?.id
+                    ? Color.accentColor : Color.secondary.opacity(0.3)
+            )
+            .font(.body)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(library.name)

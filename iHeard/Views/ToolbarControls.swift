@@ -29,14 +29,17 @@ struct LibraryToolbarPicker: View {
     @ObservedObject var libraryVM: LibraryViewModel
 
     var body: some View {
-        Picker("Library", selection: Binding(
-            get: { libraryVM.currentLibrary?.id },
-            set: { id in
-                if let lib = libraryVM.libraries.first(where: { $0.id == id }) {
-                    libraryVM.selectLibrary(lib)
+        Picker(
+            "Library",
+            selection: Binding(
+                get: { libraryVM.currentLibrary?.id },
+                set: { id in
+                    if let lib = libraryVM.libraries.first(where: { $0.id == id }) {
+                        libraryVM.selectLibrary(lib)
+                    }
                 }
-            }
-        )) {
+            )
+        ) {
             if libraryVM.currentLibrary == nil {
                 Text("Select Library").tag(nil as UUID?)
             }
@@ -65,7 +68,8 @@ struct OpenLibraryFolderButton: View {
 
     private func openLibraryFolder() {
         guard let library = libraryVM.currentLibrary,
-              let url = library.resolvedDirectoryURL() else { return }
+            let url = library.resolvedDirectoryURL()
+        else { return }
         NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
     }
 }

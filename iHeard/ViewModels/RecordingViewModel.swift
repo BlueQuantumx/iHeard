@@ -1,8 +1,8 @@
-import SwiftUI
-import SwiftData
 import AppKit
 import Combine
 import OSLog
+import SwiftData
+import SwiftUI
 
 @MainActor
 final class RecordingViewModel: ObservableObject {
@@ -77,7 +77,8 @@ final class RecordingViewModel: ObservableObject {
     }
 
     private func startDisplayElapsedTimer() {
-        displayElapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        displayElapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) {
+            [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, let info = self.displayInfo else { return }
                 if info.isPlaying {
@@ -201,7 +202,8 @@ final class RecordingViewModel: ObservableObject {
             }
         }
 
-        for record in currentPending where !validPaths.contains(record.filePath) && !record.filePath.isEmpty {
+        for record in currentPending
+        where !validPaths.contains(record.filePath) && !record.filePath.isEmpty {
             context.delete(record)
             logger.info("reconcile: removed stale record for \(record.fileName)")
         }
@@ -210,8 +212,13 @@ final class RecordingViewModel: ObservableObject {
 
         recentRecordings = fileStates.compactMap { fileState -> RecentRecording? in
             let descriptor = FetchDescriptor<Recording>()
-            guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.filePath == fileState.filePath }) else {
-                let title = URL(fileURLWithPath: fileState.filePath).deletingPathExtension().lastPathComponent
+            guard
+                let recording = (try? context.fetch(descriptor))?.first(where: {
+                    $0.filePath == fileState.filePath
+                })
+            else {
+                let title = URL(fileURLWithPath: fileState.filePath).deletingPathExtension()
+                    .lastPathComponent
                 return RecentRecording(
                     id: UUID(),
                     persistentID: nil,
@@ -306,7 +313,9 @@ final class RecordingViewModel: ObservableObject {
         guard let context = modelContext else { return }
 
         let descriptor = FetchDescriptor<Recording>()
-        if let existing = (try? context.fetch(descriptor))?.first(where: { $0.filePath == info.filePath }) {
+        if let existing = (try? context.fetch(descriptor))?.first(where: {
+            $0.filePath == info.filePath
+        }) {
             existing.title = info.title
             existing.artist = info.artist
             existing.album = info.album
@@ -349,13 +358,16 @@ final class RecordingViewModel: ObservableObject {
         guard let context = modelContext else { return }
 
         let descriptor = FetchDescriptor<Recording>()
-        guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.id == persistentID }) else { return }
+        guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.id == persistentID })
+        else { return }
 
-        guard let newPath = session.confirmTrack(
-            sourcePath: recording.filePath,
-            fileName: recording.fileName,
-            album: recording.album
-        ) else {
+        guard
+            let newPath = session.confirmTrack(
+                sourcePath: recording.filePath,
+                fileName: recording.fileName,
+                album: recording.album
+            )
+        else {
             showError(message: "无法将录音移动到专辑目录")
             return
         }

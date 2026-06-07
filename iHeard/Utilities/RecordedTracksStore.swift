@@ -23,8 +23,8 @@ final class RecordedTracksStore {
 
     private func load() {
         guard FileManager.default.fileExists(atPath: storeURL.path),
-              let data = try? Data(contentsOf: storeURL),
-              let decoded = try? JSONDecoder().decode([RecordedTrack].self, from: data)
+            let data = try? Data(contentsOf: storeURL),
+            let decoded = try? JSONDecoder().decode([RecordedTrack].self, from: data)
         else { return }
 
         for track in decoded {
@@ -52,7 +52,8 @@ final class RecordedTracksStore {
 
         let lookupKey = [title, artist].compactMap { $0 }.joined(separator: "||").lowercased()
         return tracks.values.contains { track in
-            let existingKey = [track.title, track.artist].compactMap { $0 }.joined(separator: "||").lowercased()
+            let existingKey = [track.title, track.artist].compactMap { $0 }.joined(separator: "||")
+                .lowercased()
             return existingKey == lookupKey
         }
     }

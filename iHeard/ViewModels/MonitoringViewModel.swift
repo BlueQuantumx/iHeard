@@ -1,6 +1,6 @@
-import SwiftUI
 import Combine
 import OSLog
+import SwiftUI
 
 @MainActor
 final class MonitoringViewModel: ObservableObject {
@@ -43,7 +43,8 @@ final class MonitoringViewModel: ObservableObject {
     }
 
     private func startDisplayElapsedTimer() {
-        displayElapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+        displayElapsedTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) {
+            [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, let info = self.displayInfo else { return }
                 if info.isPlaying {

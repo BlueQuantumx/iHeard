@@ -42,10 +42,10 @@ final class MonitorSession: ObservableObject {
     enum TrackStates: CustomStringConvertible {
         var description: String {
             switch self {
-            case .waiting:
-                "waiting"
-            case .recording(_, _):
-                "recording"
+                case .waiting:
+                    "waiting"
+                case .recording(_, _):
+                    "recording"
             }
         }
 
@@ -54,68 +54,67 @@ final class MonitorSession: ObservableObject {
         //        case discarded(NowPlayingInfo)
     }
 
-    func transform(_ state: TrackStates, _ info: NowPlayingInfo) -> TrackStates
-    {
+    func transform(_ state: TrackStates, _ info: NowPlayingInfo) -> TrackStates {
         logger.info("Transforming from \(state)")
         switch state {
-        case .waiting:
-            if TrackRetentionPolicy.isFreshTrack(info) {
-                if tryStartNewTrack(info) {
-                    let encoder = AudioEncoder(useMemoryBuffer: true)
+            case .waiting:
+                if TrackRetentionPolicy.isFreshTrack(info) {
+                    if tryStartNewTrack(info) {
+                        let encoder = AudioEncoder(useMemoryBuffer: true)
+                        encoder.setMetadata(
+                            makeMetadataItems(
+                                title: info.title,
+                                artist: info.artist,
+                                album: info.album,
+                                artworkData: info.artworkData,
+                                artworkMimeType: info.artworkMimeType
+                            )
+                        )
+                        do {
+                            try encoder.open()
+                            return .recording(info, encoder)
+                        } catch {
+                            logger.error(
+                                "Failed to open encoder: \(error.localizedDescription)"
+                            )
+                            errorInfo = .init(message: "Failed to start recording")
+                            return .waiting
+                        }
+                    } else {
+                        return .waiting
+                    }
+                }
+            case .recording(let recordingInfo, let encoder):
+                if !info.isPlaying
+                    || recordingInfo.trackIdentifier != info.trackIdentifier
+                {
+                    if TrackRetentionPolicy.isFullTrack(recordingInfo) {
+                        logger.info("Finalizing last track")
+                        Task {
+                            guard let encoder else { return }
+                            await finalizeCurrentTrack(encoder)
+                        }
+                    } else {
+                        logger.info("Discarded last track")
+                    }
+                    return transform(.waiting, info)
+                }
+                // Same track still playing: update encoder metadata if artwork arrives
+                if let encoder = encoder,
+                    let artworkData = info.artworkData,
+                    recordingInfo.artworkData == nil
+                {
                     encoder.setMetadata(
                         makeMetadataItems(
                             title: info.title,
                             artist: info.artist,
                             album: info.album,
-                            artworkData: info.artworkData,
+                            artworkData: artworkData,
                             artworkMimeType: info.artworkMimeType
                         )
                     )
-                    do {
-                        try encoder.open()
-                        return .recording(info, encoder)
-                    } catch {
-                        logger.error(
-                            "Failed to open encoder: \(error.localizedDescription)"
-                        )
-                        errorInfo = .init(message: "Failed to start recording")
-                        return .waiting
-                    }
-                } else {
-                    return .waiting
                 }
-            }
-        case .recording(let recordingInfo, let encoder):
-            if !info.isPlaying
-                || recordingInfo.trackIdentifier != info.trackIdentifier
-            {
-                if TrackRetentionPolicy.isFullTrack(recordingInfo) {
-                    logger.info("Finalizing last track")
-                    Task {
-                        guard let encoder else { return }
-                        await finalizeCurrentTrack(encoder)
-                    }
-                } else {
-                    logger.info("Discarded last track")
-                }
-                return transform(.waiting, info)
-            }
-            // Same track still playing: update encoder metadata if artwork arrives
-            if let encoder = encoder,
-               let artworkData = info.artworkData,
-               recordingInfo.artworkData == nil
-            {
-                encoder.setMetadata(
-                    makeMetadataItems(
-                        title: info.title,
-                        artist: info.artist,
-                        album: info.album,
-                        artworkData: artworkData,
-                        artworkMimeType: info.artworkMimeType
-                    )
-                )
-            }
-            return .recording(info, encoder)
+                return .recording(info, encoder)
         }
         return state
     }
@@ -344,10 +343,10 @@ final class MonitorSession: ObservableObject {
         await captureEngine.stopCapture()
 
         switch trackState {
-        case .recording(_, let audioEncoder):
-            try? await audioEncoder?.close()
-        default:
-            break
+            case .recording(_, let audioEncoder):
+                try? await audioEncoder?.close()
+            default:
+                break
         }
         trackState = .waiting
 

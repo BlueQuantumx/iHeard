@@ -15,15 +15,15 @@ struct ContentView: View {
 
         var label: String {
             switch self {
-            case .home: return "Home"
-            case .library: return "Library"
+                case .home: return "Home"
+                case .library: return "Library"
             }
         }
 
         var icon: String {
             switch self {
-            case .home: return "music.note.house"
-            case .library: return "music.note.list"
+                case .home: return "music.note.house"
+                case .library: return "music.note.list"
             }
         }
     }
@@ -119,19 +119,19 @@ struct ContentView: View {
     @ViewBuilder
     private func contentForItem(_ item: SidebarItem) -> some View {
         switch item {
-        case .home:
-            HomeView(
-                monitoringVM: monitoringVM,
-                libraryVM: libraryVM,
-                recordingStore: recordingStore,
-                selectedRecording: $selectedRecording
-            )
-        case .library:
-            RecordingsList(
-                libraryVM: libraryVM,
-                recordingStore: recordingStore,
-                selectedRecording: $selectedRecording
-            )
+            case .home:
+                HomeView(
+                    monitoringVM: monitoringVM,
+                    libraryVM: libraryVM,
+                    recordingStore: recordingStore,
+                    selectedRecording: $selectedRecording
+                )
+            case .library:
+                RecordingsList(
+                    libraryVM: libraryVM,
+                    recordingStore: recordingStore,
+                    selectedRecording: $selectedRecording
+                )
         }
     }
 

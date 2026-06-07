@@ -1,5 +1,5 @@
-import Foundation
 import Combine
+import Foundation
 import OSLog
 
 struct PendingFileState: Equatable {
@@ -37,13 +37,14 @@ final class PendingFolderWatcher: ObservableObject {
         accessedURL = libraryDirectory
 
         let ctx = UnsafeMutablePointer<FSEventStreamContext>.allocate(capacity: 1)
-        ctx.initialize(to: FSEventStreamContext(
-            version: 0,
-            info: Unmanaged.passUnretained(self).toOpaque(),
-            retain: nil,
-            release: nil,
-            copyDescription: nil
-        ))
+        ctx.initialize(
+            to: FSEventStreamContext(
+                version: 0,
+                info: Unmanaged.passUnretained(self).toOpaque(),
+                retain: nil,
+                release: nil,
+                copyDescription: nil
+            ))
         contextPointer = ctx
 
         let pathsToWatch = [pendingDir.path] as CFArray
@@ -55,7 +56,8 @@ final class PendingFolderWatcher: ObservableObject {
             pathsToWatch,
             FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
             0.1,
-            FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes)
+            FSEventStreamCreateFlags(
+                kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes)
         )
 
         guard let stream else {
@@ -104,7 +106,8 @@ final class PendingFolderWatcher: ObservableObject {
         logger.info("Stopped watching")
     }
 
-    private static let fsEventCallback: FSEventStreamCallback = { _, clientCallBackInfo, numEvents, eventPaths, eventFlags, _ in
+    private static let fsEventCallback: FSEventStreamCallback = {
+        _, clientCallBackInfo, numEvents, eventPaths, eventFlags, _ in
         guard let info = clientCallBackInfo else { return }
         let watcher = Unmanaged<PendingFolderWatcher>.fromOpaque(info).takeUnretainedValue()
 
@@ -112,7 +115,7 @@ final class PendingFolderWatcher: ObservableObject {
 
         var needsFullScan = false
 
-        for i in 0..<numEvents {
+        for i in 0 ..< numEvents {
             let path = paths[i]
             let flags = eventFlags[i]
 
@@ -130,7 +133,9 @@ final class PendingFolderWatcher: ObservableObject {
                 break
             }
 
-            if path.hasSuffix(".m4a") && (isCreated || isRemoved || isRenamed || isModified || isInodeMetaMod) {
+            if path.hasSuffix(".m4a")
+                && (isCreated || isRemoved || isRenamed || isModified || isInodeMetaMod)
+            {
                 watcher.logger.info("FSEvent file change: \(path) flags=\(flags)")
                 needsFullScan = true
                 break
@@ -186,11 +191,13 @@ final class PendingFolderWatcher: ObservableObject {
 
     private func scanPendingDirectory(pendingDir: URL) {
         let fileManager = FileManager.default
-        guard let fileURLs = try? fileManager.contentsOfDirectory(
-            at: pendingDir,
-            includingPropertiesForKeys: [.fileSizeKey, .creationDateKey],
-            options: [.skipsHiddenFiles]
-        ) else { return }
+        guard
+            let fileURLs = try? fileManager.contentsOfDirectory(
+                at: pendingDir,
+                includingPropertiesForKeys: [.fileSizeKey, .creationDateKey],
+                options: [.skipsHiddenFiles]
+            )
+        else { return }
 
         var states: [PendingFileState] = []
         for fileURL in fileURLs where fileURL.pathExtension == "m4a" {

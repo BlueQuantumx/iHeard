@@ -1,5 +1,5 @@
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct RecordingsList: View {
     @ObservedObject var libraryVM: LibraryViewModel
@@ -81,7 +81,8 @@ struct RecordingsList: View {
 
                     TableColumn("Library") { recording in
                         if let lib = recording.libraryIdentifier,
-                           let library = libraryVM.libraries.first(where: { $0.id.uuidString == lib }) {
+                            let library = libraryVM.libraries.first(where: { $0.id.uuidString == lib })
+                        {
                             Text(library.name)
                                 .font(.callout)
                                 .foregroundStyle(.tertiary)
@@ -194,7 +195,8 @@ struct RecordingsList: View {
 
     private func updateInspectorSelection(_ newSelection: Set<Recording.ID>) {
         guard let id = newSelection.first,
-              let recording = recordings.first(where: { $0.id == id }) else {
+            let recording = recordings.first(where: { $0.id == id })
+        else {
             selectedRecording = nil
             return
         }
@@ -222,7 +224,8 @@ struct RecordingsList: View {
 
     private func revealSelectedInFinder() {
         guard let id = selection.first,
-              let recording = recordings.first(where: { $0.id == id }) else { return }
+            let recording = recordings.first(where: { $0.id == id })
+        else { return }
         NSWorkspace.shared.selectFile(
             recording.filePath,
             inFileViewerRootedAtPath: ""
@@ -231,7 +234,8 @@ struct RecordingsList: View {
 
     private func copySelectedFilePath() {
         guard let id = selection.first,
-              let recording = recordings.first(where: { $0.id == id }) else { return }
+            let recording = recordings.first(where: { $0.id == id })
+        else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(recording.filePath, forType: .string)
     }

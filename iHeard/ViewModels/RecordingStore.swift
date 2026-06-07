@@ -1,8 +1,8 @@
-import SwiftUI
-import SwiftData
+import AVFoundation
 import Combine
 import OSLog
-import AVFoundation
+import SwiftData
+import SwiftUI
 
 @MainActor
 final class RecordingStore: ObservableObject {
@@ -43,7 +43,8 @@ final class RecordingStore: ObservableObject {
         var validPaths = Set<String>()
         var fileMetadata: [String: (title: String?, artist: String?, album: String?)] = [:]
         for fileState in fileStates {
-            let (title, artist, album) = await Self.readFileMetadata(from: URL(fileURLWithPath: fileState.filePath))
+            let (title, artist, album) = await Self.readFileMetadata(
+                from: URL(fileURLWithPath: fileState.filePath))
             fileMetadata[fileState.filePath] = (title, artist, album)
         }
 
@@ -77,7 +78,8 @@ final class RecordingStore: ObservableObject {
             }
         }
 
-        for record in currentPending where !validPaths.contains(record.filePath) && !record.filePath.isEmpty {
+        for record in currentPending
+        where !validPaths.contains(record.filePath) && !record.filePath.isEmpty {
             context.delete(record)
             logger.info("reconcile: removed stale record for \(record.fileName)")
         }
@@ -86,7 +88,11 @@ final class RecordingStore: ObservableObject {
 
         recentRecordings = fileStates.compactMap { fileState -> RecentRecording? in
             let fetchDescriptor = FetchDescriptor<Recording>()
-            guard let recording = (try? context.fetch(fetchDescriptor))?.first(where: { $0.filePath == fileState.filePath }) else {
+            guard
+                let recording = (try? context.fetch(fetchDescriptor))?.first(where: {
+                    $0.filePath == fileState.filePath
+                })
+            else {
                 let fileURL = URL(fileURLWithPath: fileState.filePath)
                 let meta = fileMetadata[fileState.filePath]
                 return RecentRecording(
@@ -119,7 +125,9 @@ final class RecordingStore: ObservableObject {
         guard let context = modelContext else { return }
 
         let descriptor = FetchDescriptor<Recording>()
-        if let existing = (try? context.fetch(descriptor))?.first(where: { $0.filePath == info.filePath }) {
+        if let existing = (try? context.fetch(descriptor))?.first(where: {
+            $0.filePath == info.filePath
+        }) {
             existing.title = info.title
             existing.artist = info.artist
             existing.album = info.album
@@ -162,13 +170,16 @@ final class RecordingStore: ObservableObject {
         guard !item.isConfirmed, let persistentID = item.persistentID else { return }
 
         let descriptor = FetchDescriptor<Recording>()
-        guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.id == persistentID }) else { return }
+        guard let recording = (try? context.fetch(descriptor))?.first(where: { $0.id == persistentID })
+        else { return }
 
-        guard let newPath = session.confirmTrack(
-            sourcePath: recording.filePath,
-            fileName: recording.fileName,
-            album: recording.album
-        ) else {
+        guard
+            let newPath = session.confirmTrack(
+                sourcePath: recording.filePath,
+                fileName: recording.fileName,
+                album: recording.album
+            )
+        else {
             logger.error("Failed to move recording to album directory")
             return
         }
@@ -204,7 +215,9 @@ final class RecordingStore: ObservableObject {
         }
     }
 
-    func saveMetadataWithReembedding(id: UUID, title: String?, artist: String?, album: String?) async throws {
+    func saveMetadataWithReembedding(id: UUID, title: String?, artist: String?, album: String?)
+        async throws
+    {
         guard let context = modelContext else { return }
 
         let descriptor = FetchDescriptor<Recording>()
@@ -239,7 +252,9 @@ final class RecordingStore: ObservableObject {
         return (try? context.fetch(descriptor))?.first(where: { $0.id == id })
     }
 
-    private func makeMetadataItems(title: String?, artist: String?, album: String?) -> [AVMutableMetadataItem] {
+    private func makeMetadataItems(title: String?, artist: String?, album: String?)
+        -> [AVMutableMetadataItem]
+    {
         var items: [AVMutableMetadataItem] = []
 
         func add(_ identifier: AVMetadataIdentifier, value: String?) {
@@ -258,7 +273,9 @@ final class RecordingStore: ObservableObject {
         return items
     }
 
-    private func reembedMetadata(in fileURL: URL, title: String?, artist: String?, album: String?) async throws {
+    private func reembedMetadata(in fileURL: URL, title: String?, artist: String?, album: String?)
+        async throws
+    {
         let asset = AVURLAsset(url: fileURL)
         guard (try? await asset.load(.isReadable)) == true else {
             logger.error("Cannot read file for metadata re-embedding: \(fileURL.path)")
@@ -269,7 +286,10 @@ final class RecordingStore: ObservableObject {
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("m4a")
 
-        guard let exportSession = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+        guard
+            let exportSession = AVAssetExportSession(
+                asset: asset, presetName: AVAssetExportPresetAppleM4A)
+        else {
             logger.error("Failed to create export session for metadata re-embedding")
             return
         }
@@ -302,17 +322,21 @@ final class RecordingStore: ObservableObject {
         logger.info("Metadata re-embedded successfully for \(fileURL.lastPathComponent)")
     }
 
-    static func readFileMetadata(from fileURL: URL) async -> (title: String?, artist: String?, album: String?) {
+    static func readFileMetadata(from fileURL: URL) async -> (
+        title: String?, artist: String?, album: String?
+    ) {
         let asset = AVURLAsset(url: fileURL)
         let metadata = (try? await asset.load(.commonMetadata)) ?? []
-        var title: String?, artist: String?, album: String?
+        var title: String?
+        var artist: String?
+        var album: String?
         for item in metadata {
             let value = try? await item.load(.stringValue)
             switch item.commonKey {
-            case .commonKeyTitle: title = value
-            case .commonKeyArtist: artist = value
-            case .commonKeyAlbumName: album = value
-            default: break
+                case .commonKeyTitle: title = value
+                case .commonKeyArtist: artist = value
+                case .commonKeyAlbumName: album = value
+                default: break
             }
         }
         return (title, artist, album)

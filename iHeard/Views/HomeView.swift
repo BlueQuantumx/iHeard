@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 struct HomeView: View {
     @ObservedObject var monitoringVM: MonitoringViewModel
@@ -11,7 +11,9 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                if let info = monitoringVM.displayInfo, info.title != nil || info.artist != nil {
+                if let info = monitoringVM.displayInfo,
+                    info.title != nil || info.artist != nil
+                {
                     nowPlayingCard(info)
                 } else {
                     emptyState
@@ -78,7 +80,10 @@ struct HomeView: View {
             RoundedRectangle(cornerRadius: 12)
                 .fill(
                     LinearGradient(
-                        colors: [.purple.opacity(0.6), .indigo.opacity(0.4), .blue.opacity(0.3)],
+                        colors: [
+                            .purple.opacity(0.6), .indigo.opacity(0.4),
+                            .blue.opacity(0.3),
+                        ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -87,7 +92,8 @@ struct HomeView: View {
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
 
             if let data = info.artworkData,
-               let nsImage = NSImage(data: data) {
+                let nsImage = NSImage(data: data)
+            {
                 Image(nsImage: nsImage)
                     .resizable()
                     .scaledToFill()
@@ -101,7 +107,9 @@ struct HomeView: View {
         }
     }
 
-    private func progressSection(elapsed: TimeInterval, duration: TimeInterval) -> some View {
+    private func progressSection(elapsed: TimeInterval, duration: TimeInterval)
+        -> some View
+    {
         VStack(spacing: 8) {
             ProgressView(value: min(elapsed, duration), total: duration)
                 .progressViewStyle(.linear)
@@ -125,9 +133,12 @@ struct HomeView: View {
 
     private func metaSection(_ info: NowPlayingInfo) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: info.isPlaying ? "play.circle.fill" : "pause.circle.fill")
-                .foregroundStyle(info.isPlaying ? .green : .orange)
-                .font(.caption)
+            Image(
+                systemName: info.isPlaying
+                    ? "play.circle.fill" : "pause.circle.fill"
+            )
+            .foregroundStyle(info.isPlaying ? .green : .orange)
+            .font(.caption)
 
             Text(info.isPlaying ? "Now Playing" : "Paused")
                 .font(.caption)
@@ -164,10 +175,12 @@ struct HomeView: View {
                     .font(.headline)
                     .foregroundStyle(.secondary)
 
-                Text("Play audio from any app to see\nnow-playing information here.")
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-                    .multilineTextAlignment(.center)
+                Text(
+                    "Play audio from any app to see\nnow-playing information here."
+                )
+                .font(.callout)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
             }
         }
         .padding(.vertical, 60)
@@ -188,7 +201,10 @@ struct HomeView: View {
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                        .background(
+                            .quaternary,
+                            in: RoundedRectangle(cornerRadius: 5)
+                        )
 
                     Button {
                         showClearAllConfirm = true
@@ -216,15 +232,25 @@ struct HomeView: View {
                             HStack(spacing: 6) {
                                 if !r.isConfirmed {
                                     if r.passedRetention {
-                                        Image(systemName: "clock.badge.questionmark")
-                                            .font(.caption)
-                                            .foregroundStyle(.orange)
-                                            .accessibilityLabel("Pending confirmation")
+                                        Image(
+                                            systemName:
+                                                "clock.badge.questionmark"
+                                        )
+                                        .font(.caption)
+                                        .foregroundStyle(.orange)
+                                        .accessibilityLabel(
+                                            "Pending confirmation"
+                                        )
                                     } else {
-                                        Image(systemName: "exclamationmark.triangle.fill")
-                                            .font(.caption)
-                                            .foregroundStyle(.red)
-                                            .accessibilityLabel("Incomplete recording")
+                                        Image(
+                                            systemName:
+                                                "exclamationmark.triangle.fill"
+                                        )
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                        .accessibilityLabel(
+                                            "Incomplete recording"
+                                        )
                                     }
                                 }
 
@@ -237,7 +263,12 @@ struct HomeView: View {
                                         .foregroundStyle(.red)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 1)
-                                        .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 4))
+                                        .background(
+                                            .red.opacity(0.1),
+                                            in: RoundedRectangle(
+                                                cornerRadius: 4
+                                            )
+                                        )
                                 }
                             }
 
@@ -268,7 +299,10 @@ struct HomeView: View {
                         if !r.isConfirmed {
                             HStack(spacing: 6) {
                                 Button {
-                                    recordingStore.confirmRecording(id: r.id, session: monitoringVM.recordingSession)
+                                    recordingStore.confirmRecording(
+                                        id: r.id,
+                                        session: monitoringVM.recordingSession
+                                    )
                                     if selectedRecording?.id == r.persistentID {
                                         selectedRecording = nil
                                     }
@@ -319,19 +353,23 @@ struct HomeView: View {
             Button("Clear All", role: .destructive) {
                 recordingStore.clearAllRecentRecordings()
                 if let current = selectedRecording,
-                   recordingStore.fetchRecording(id: current.id) == nil {
+                    recordingStore.fetchRecording(id: current.id) == nil
+                {
                     selectedRecording = nil
                 }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will delete all pending recordings in the list. This action cannot be undone.")
+            Text(
+                "This will delete all pending recordings in the list. This action cannot be undone."
+            )
         }
     }
 
     private func selectRecentRecording(_ r: RecordingStore.RecentRecording) {
-         guard let persistentID = r.persistentID,
-               let recording = recordingStore.fetchRecording(id: persistentID) else { return }
+        guard let persistentID = r.persistentID,
+            let recording = recordingStore.fetchRecording(id: persistentID)
+        else { return }
         selectedRecording = recording
     }
 
@@ -344,7 +382,11 @@ struct HomeView: View {
     }
 
     private func appDisplayName(for bundleId: String) -> String {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else {
+        guard
+            let url = NSWorkspace.shared.urlForApplication(
+                withBundleIdentifier: bundleId
+            )
+        else {
             return bundleId
         }
         let name = FileManager.default.displayName(atPath: url.path)
