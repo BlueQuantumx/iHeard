@@ -161,6 +161,8 @@ struct InspectorView: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        
+                        Spacer()
                     }
                 }
                 .padding(8)

@@ -24,7 +24,7 @@ struct MonitoringBannerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
             .padding(.horizontal, 24)
-            .padding(.top, 12)
+            .padding(.vertical, 12)
         }
     }
 

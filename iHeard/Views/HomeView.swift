@@ -71,7 +71,6 @@ struct HomeView: View {
             metaSection(info)
         }
         .padding(40)
-        .frame(maxWidth: 480)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
@@ -188,7 +187,7 @@ struct HomeView: View {
     }
 
     private var recentRecordingsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .center, spacing: 12) {
             HStack {
                 Text("Recent Recordings")
                     .font(.headline)
