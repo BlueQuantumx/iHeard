@@ -1,68 +1,80 @@
 # iHeard
 
-macOS 原生应用，自动捕获系统音频输出并录制为 ALAC 无损音频文件，根据当前播放信息自动切分与命名。
+> *Heard it once. Yours forever.*
 
-## 功能
+A native macOS app that automatically captures system audio output and records it as Apple Lossless (ALAC) audio files. It automatically splits recordings by track and names them based on real-time now-playing metadata.
 
--   **系统音频捕获** — 基于 Core Audio Process Tap 捕获 macOS 系统音频输出
--   **无损录制** — Apple Lossless (ALAC) 编码，输出 `.m4a` 文件
--   **自动切分** — 读取其他 App 的播放信息，曲目切换时自动分文件
--   **智能命名** — 按"艺人 - 曲名.m4a"格式化文件名
--   **元数据写入** — 写入标题/艺人/专辑等可用元数据
--   **专辑归档** — 按专辑名分目录保存，未知专辑归入同一目录
--   **完整曲目保存** — 只保存从头开始的完整歌曲，跳过中途片段
--   **去重录制** — 记录已录制曲目，避免重复录音
+## Overview
 
-## 系统要求
+iHeard listens to your Mac's system audio, detects track changes from apps like Apple Music or Spotify, and produces individual lossless `.m4a` files for each song. Recorded tracks are organized into libraries, with metadata and artwork preserved.
 
--   macOS 14.2+
--   系统音频录制权限
+## Screenshots
 
-## 使用说明
+![iHeard Home View](screenshot.png)
 
-1. 启动 iHeard
-2. 在 Settings 中选择录音输出文件夹
-3. 点击 **Start Recording**，授权系统音频录制权限
-4. 播放音乐（Apple Music / Spotify / 浏览器等）
-5. iHeard 自动检测曲目切换，生成独立无损文件
-6. 点击 **Stop Recording** 结束
+## Features
 
-## 技术架构
+- **System Audio Capture** — Uses Core Audio Process Tap to capture all macOS system audio output
+- **Lossless Recording** — Apple Lossless (ALAC) encoding for archival-quality audio
+- **Automatic Track Splitting** — Detects track changes via now-playing metadata and splits recordings into separate files
+- **Smart File Naming** — Files named automatically as `Artist - Title.m4a`
+- **Metadata & Artwork** — Embeds title, artist, album, and artwork into output files
+- **Library Management** — Organize recordings into multiple libraries with configurable folders
+- **Album Grouping** — Tracks saved into album-based subdirectories; unknown albums go to a common folder
+- **Complete-Only Saving** — Only saves tracks that started from the beginning and reached near the end
+- **Deduplication** — Tracks a history of recorded songs to prevent duplicates
+- **Manual Review** — Pending recordings are held in a review queue before being committed to the library
+- **Inspector Panel** — Edit metadata and view technical details for any recording
+- **Native SwiftUI UI** — Clean, modern macOS interface with split-view navigation
 
-| 模块 | 技术 |
-|------|------|
-| 音频捕获 | Core Audio Process Tap + private aggregate device |
-| 无损编码 | AVAssetWriter + kAudioFormatAppleLossless |
-| 播放信息 | mediaremote-adapter (Perl + CoreFoundation) |
-| 数据存储 | SwiftData |
-| 去重 | JSON 序列化 (`.heard_recorded.json`) |
-| UI | SwiftUI + AppKit (NSOpenPanel) |
+## Requirements
 
-## 项目结构
+- macOS 14.2 or later
+- Xcode 16.0+ (for building from source)
+- System Audio Recording permission (granted on first use via TCC)
 
-```
-iHeard/
-├── Models/           数据模型
-├── Services/         核心服务（捕获/编码/监听/会话）
-├── ViewModels/       UI 状态管理
-├── Views/            SwiftUI 界面
-├── Utilities/        工具类（文件名生成/去重存储）
-├── iHeardApp.swift    App 入口
-├── iHeard.entitlements 沙箱权限
-Vendor/
-├── mediaremote-adapter.pl  播放信息适配器
-├── MediaRemoteAdapter.framework
-docs/
-├── dev.md            开发指南
-```
+## Usage
 
-## 构建
+1. Launch iHeard
+2. Create a library via **Settings → Libraries** or the toolbar **Create Library** button
+3. Select the library you want to record into
+4. Click **Monitor** in the toolbar and grant System Audio Recording permission when prompted
+5. Play music from any app (Apple Music, Spotify, browser, etc.)
+6. iHeard automatically detects each track, starts recording from the beginning, and saves the file when the track ends
+7. Review pending recordings in the Home view and confirm or discard them
+8. Click **Stop** to end monitoring
+
+## Architecture
+
+| Module | Technology |
+|--------|------------|
+| Audio Capture | Core Audio Process Tap + Private Aggregate Device |
+| Lossless Encoding | `AVAssetWriter` + `kAudioFormatAppleLossless` (16-bit) |
+| Now Playing Detection | `mediaremote-adapter` (Perl + CoreFoundation) |
+| Data Persistence | SwiftData |
+| Deduplication | JSON-backed `RecordedTracksStore` (`.heard_recorded.json`) |
+| UI Framework | SwiftUI + AppKit (for `NSOpenPanel` / `NSWorkspace`) |
+| File Monitoring | FSEvents (`FSEventStream`) for pending folder tracking |
+| Metadata Editing | `AVAssetExportSession` for re-embedding metadata |
+
+## Building
+
+### From Xcode
+
+Open `iHeard.xcodeproj` in Xcode and build the `iHeard` scheme.
+
+### From Command Line
 
 ```bash
 xcodebuild -project iHeard.xcodeproj -scheme iHeard -configuration Debug build
-open ~/Library/Developer/Xcode/DerivedData/iHeard-*/Build/Products/Debug/iHeard.app
 ```
 
-## 许可
+## Development
 
-MIT
+See [`docs/dev.md`](docs/dev.md) for a detailed development guide.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+The bundled `mediaremote-adapter.pl` and `MediaRemoteAdapter.framework` are third-party dependencies licensed under the BSD 3-Clause License by Jonas van den Berg. See the header comments in `Vendor/mediaremote-adapter.pl` for the full license text.

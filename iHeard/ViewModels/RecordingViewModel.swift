@@ -96,7 +96,7 @@ final class RecordingViewModel: ObservableObject {
 
     func selectLibrary(_ library: MusicLibrary) {
         guard let directoryURL = library.resolvedDirectoryURL() else {
-            showError(message: "无法访问该 library 的保存目录，请重新选择文件夹")
+            showError(message: "Cannot access this library's directory. Please choose a new folder.")
             return
         }
 
@@ -368,7 +368,7 @@ final class RecordingViewModel: ObservableObject {
                 album: recording.album
             )
         else {
-            showError(message: "无法将录音移动到专辑目录")
+            showError(message: "Failed to move recording to album directory")
             return
         }
 
